@@ -257,9 +257,16 @@ Dans **Administration → Marques & catégories**, 23 marques disposent d'un log
 - **Toujours collé en bas de l’écran** : `.site-layout` en colonne `min-height: 100dvh` avec `.site-footer { margin-top: auto }` élimine toute bande blanche sous le footer sur les pages courtes (recherche vide, panier vide, suivi, demande).
 - **Zéro débordement horizontal mobile (320 px / 390 px)** : grille de recherche de l’en-tête en `minmax(0, 1fr)` + `min-width: 0` et espacements compacts de la navigation ≤ 760 px / ≤ 360 px — plus de bande blanche latérale lors d’un glissement horizontal sur mobile.
 
-## Menu sombre et chargement squelette cohérent
+## Menu sombre et chargement squelette cohérent (admin & boutique)
 
 L'administration utilise un menu latéral sombre organisé par sections, et la boutique un en-tête à accents sombres. Au clic sur un onglet admin (ou au rafraîchissement F5), le vrai menu et la vraie barre supérieure restent fixes : seule la zone `.admin-content` affiche dès la première frame un squelette adapté à la page cible (tableau et filtres pour Pièces/Commandes, étapes et 2 panneaux pour Détail commande, tarifs wilayas pour Réglages, grille sombre pour Tableau de bord, etc.).
+
+**Côté client (boutique), même moteur que l'admin** (`components/SiteContentSkeleton.jsx` branché dans `ClientLayout`) :
+- Le **vrai `SiteHeader` et le vrai `SiteFooter` restent toujours visibles et ne sont jamais remontés, recouverts ni dupliqués** ; seule la zone `.site-content-stage` affiche dès la première frame un squelette adapté à la route : **Accueil** (hero + confiance + 4 catégories + bandeau marques + 4 cartes), **Catalogue** (fil d'Ariane + recherche + 4 filtres + 12 cartes + pagination), **Marque** (logo + 6 cartes modèles), **Modèle** (8 cartes pièces), **Fiche pièce** (galerie 390 px + 4 vignettes + prix/stock/quantité/actions), **Panier**, **Suivi** et **Demande**.
+- La vraie page reste montée mais masquée (`.site-content-outlet.is-loading` : `height: 0`, `overflow: hidden`, `visibility: hidden`, `aria-hidden`) : ses requêtes partent immédiatement, **sans flash de « Aucun produit » ni d'anciens résultats lors d'un changement de filtre/page**, puis le contenu rempli est révélé avec le même fondu `cs-reveal`.
+- **Mêmes timings que l'admin** : 60 ms de calme après la dernière requête et plancher anti-clignotement de 220 ms uniquement si une requête API a eu lieu ; une page sans requête au montage (`/demande`, `/confirmation`, `/suivi`, `/panier` vide) est révélée dès le premier tick (~40 ms), sans délai artificiel (le footer reste exactement collé en bas sur écran haut).
+- **Géométrie calquée sur les vraies pages** (cartes produit squelette = vraies cartes au pixel près, mêmes breakpoints 4 → 3 → 2 colonnes, fiche empilée 280 px sur mobile), zéro débordement horizontal jusqu'à 320 px, RTL arabe complet (`aria-label="جارٍ تحميل الصفحة"`), classes `sk-*` isolées des classes réelles, et animations coupées sous `prefers-reduced-motion: reduce`.
+- Sur **Suivi de commande**, la recherche d'un code conserve le formulaire visible et affiche un squelette inline du résultat (4 étapes + récapitulatif) à la place du vide.
 
 - Le contenu réel reste monté mais masqué pendant ses appels API : aucun flash de page vide ni double squelette.
 - Le squelette disparaît dès que les requêtes sont terminées (60 ms de calme), avec un plancher anti-clignotement de 220 ms et sans attente artificielle supplémentaire.

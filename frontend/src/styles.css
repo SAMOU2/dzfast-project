@@ -848,3 +848,219 @@ html[dir="rtl"] .footer-links{direction:rtl}
 .banner-item>div:nth-child(2){min-width:100px;overflow-wrap:anywhere}
 .banner-list{margin-top:12px}
 @media(max-width:760px){.banner-item .btn{padding:7px 9px;font-size:11px}}
+
+/* ==========================================================================
+   Squelettes boutique (côté client) — même moteur que l'admin (.cs-bar / cs-shimmer).
+   Le vrai SiteHeader et le vrai SiteFooter restent toujours visibles : seule la zone
+   de contenu affiche un squelette calqué sur la géométrie réelle de chaque page.
+   ========================================================================== */
+.site-content-stage{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;min-width:0;width:100%}
+.site-content-outlet{grid-area:1/1;min-width:0;width:100%}
+.site-content-outlet.is-loading{height:0;overflow:hidden;visibility:hidden;pointer-events:none}
+.site-content-outlet.is-revealed{animation:cs-reveal .2s ease-out both}
+.dzfast-skeleton-scope{
+  --cs-surface:#fff;--cs-border:#e7e8ee;--cs-soft:#f7f8fa;
+  --cs-shimmer-a:#ebeef2;--cs-shimmer-b:#f7f8fa;--cs-accent:#1c203f;
+}
+.sk-root{overflow:hidden;background:#fff}
+.sk-root>div{width:100%;min-width:0}
+.sk-page{width:min(1160px,calc(100% - 44px));margin-inline:auto}
+
+/* Fil d'Ariane, titres de page et de section */
+.sk-breadcrumbs{display:flex;align-items:center;gap:8px;height:14px;margin-bottom:28px;flex-wrap:wrap}
+.sk-bc-item{height:10px}
+.sk-bc-sep{font-style:normal;color:#d4d7e0;font-size:11px}
+.sk-heading-copy{display:grid;gap:8px;min-width:0}
+.sk-eyebrow{width:92px;height:9px;border-radius:4px}
+.sk-h1{width:min(300px,72vw);height:32px;border-radius:8px;margin:2px 0}
+.sk-h2{width:min(230px,60vw);height:25px;border-radius:7px;margin-top:2px}
+.sk-subtitle{width:min(280px,80%);height:11px}
+.sk-text-link{width:78px;height:12px}
+.sk-page-title{display:flex;align-items:center;gap:16px;margin-bottom:25px}
+.sk-page-title.is-centered{justify-content:center;text-align:center;margin:20px 0 30px}
+.sk-page-title.is-centered .sk-heading-copy{justify-items:center}
+.sk-brand-title-logo{width:48px;height:48px;border-radius:12px;flex:0 0 auto}
+.sk-section{padding-top:65px;padding-bottom:65px}
+.sk-soft{background:#f8f9fb}
+.sk-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:24px}
+
+/* Accueil : hero, bandeau confiance, catégories, marques */
+.sk-hero{background:linear-gradient(120deg,#f8f8fa 0%,#f3f4f7 52%,#f9f5f6 100%);padding:74px 0 68px}
+.sk-hero-grid{display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:40px}
+.sk-hero-copy{display:grid;gap:14px;align-content:center;max-width:590px}
+.sk-hero-title{width:min(520px,100%);height:46px;border-radius:10px}
+.sk-hero-title.is-short{width:min(390px,78%)}
+.sk-hero-line{width:min(460px,96%);height:12px;margin-top:4px}
+.sk-hero-line.is-short{width:min(340px,74%);margin-top:0}
+.sk-hero-cta{width:172px;height:44px;border-radius:11px;margin-top:12px}
+.sk-hero-art{height:300px;position:relative;display:grid;place-items:center}
+.sk-hero-phone{width:150px;height:250px;border-radius:28px}
+.sk-hero-badge{position:absolute;inset-inline-end:7%;bottom:24px;width:168px;height:42px;border-radius:12px}
+.sk-trust{border-bottom:1px solid var(--line);background:#fff}
+.sk-trust-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-height:78px;align-items:center;gap:12px}
+.sk-trust-item{display:flex;justify-content:center;align-items:center;gap:10px;min-width:0}
+.sk-trust-icon{width:19px;height:19px;border-radius:5px;flex:0 0 auto}
+.sk-trust-label{width:min(160px,70%);height:11px}
+.sk-category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.sk-category-tile{background:#fff;border:1px solid var(--line);border-radius:15px;padding:20px 19px;display:flex;align-items:center;gap:13px;min-width:0}
+.sk-category-icon{width:42px;height:42px;border-radius:12px;flex:0 0 auto}
+.sk-category-name{flex:1;min-width:0;height:13px}
+.sk-category-arrow{width:14px;height:14px;border-radius:4px;flex:0 0 auto}
+.sk-brands-band{overflow:hidden}
+.sk-brand-marquee{display:flex;gap:16px;padding:4px 0 8px;width:max-content;margin-inline:auto}
+.sk-brand-tile{flex:0 0 210px;width:210px;min-height:100px;padding:18px 20px;background:#fff;border:1px solid var(--line);border-radius:14px;display:grid;place-items:center}
+.sk-brand-logo{width:120px;height:38px;border-radius:9px}
+
+/* Grilles de cartes produit (calquées sur .product-card) */
+.sk-product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px}
+.sk-product-card{border:1px solid var(--line);border-radius:15px;overflow:hidden;background:#fff;min-width:0}
+.sk-product-image{height:185px;background:#f2f3f7;position:relative;margin:15px;border-radius:10px;overflow:hidden}
+.sk-product-image::after{content:"";position:absolute;inset:18% 24%;border-radius:12px;background:linear-gradient(90deg,var(--cs-shimmer-a) 25%,var(--cs-shimmer-b) 50%,var(--cs-shimmer-a) 75%);background-size:220% 100%;animation:cs-shimmer 1.35s ease-in-out infinite}
+.sk-badge-pill{position:absolute;top:8px;inset-inline-start:8px;z-index:1;width:68px;height:20px;border-radius:20px;background:#fff}
+.sk-product-body{padding:0 15px 15px;display:grid;gap:8px}
+.sk-card-eyebrow{width:58%;height:8px}
+.sk-card-name{width:94%;height:12px}
+.sk-card-name.is-short{width:66%}
+.sk-card-price{width:44%;height:16px;margin-top:4px}
+.sk-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.sk-card-btn{height:33px;border-radius:9px}
+
+/* Catalogue : barre de recherche + filtres + pagination */
+.sk-catalog-toolbar{padding:15px;background:#f7f8fa;border:1px solid var(--line);border-radius:14px;display:flex;gap:12px;margin-bottom:24px;align-items:center}
+.sk-catalog-search{flex:1;display:flex;gap:8px;min-width:0}
+.sk-input{height:42px;border-radius:9px;flex:1;min-width:0;background-color:#fff}
+.sk-search-btn{width:104px;height:42px;border-radius:9px;flex:0 0 auto}
+.sk-filter-controls{display:flex;gap:8px;align-items:center;min-width:0}
+.sk-filter-icon{width:17px;height:17px;border-radius:4px;flex:0 0 auto}
+.sk-select{width:128px;height:42px;border-radius:9px;flex:0 1 128px}
+.sk-pagination{display:flex;align-items:center;justify-content:center;gap:20px;margin-top:35px}
+.sk-page-btn{width:118px;height:40px;border-radius:11px}
+.sk-page-label{width:76px;height:12px}
+
+/* Marque : cartes modèles */
+.sk-model-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.sk-model-card{display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff}
+.sk-model-thumb{width:68px;height:68px;border-radius:10px}
+.sk-model-copy{display:grid;gap:8px;min-width:0}
+.sk-model-name{width:85%;height:13px}
+.sk-model-count{width:55%;height:10px}
+.sk-model-btn{width:54px;height:32px;border-radius:9px}
+
+/* Fiche produit : galerie + informations */
+.sk-product-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:55px;padding:30px 0 55px}
+.sk-media-col{min-width:0;display:grid;gap:12px;align-content:start}
+.sk-media-stage{height:390px;border-radius:16px;border:1px solid var(--line)}
+.sk-media-thumbs{display:flex;gap:8px;overflow:hidden}
+.sk-media-thumb{flex:0 0 62px;width:62px;height:62px;border-radius:9px}
+.sk-detail-info{display:grid;gap:14px;align-content:start;min-width:0;padding-top:6px}
+.sk-detail-title{width:88%;height:30px;border-radius:8px}
+.sk-detail-price{width:150px;height:25px;border-radius:7px;margin:4px 0}
+.sk-detail-line{width:100%;height:11px}
+.sk-detail-line.is-short{width:68%}
+.sk-stock-pill{width:130px;height:16px;border-radius:99px;margin-top:6px}
+.sk-qty-row{display:flex;align-items:center;gap:10px;margin:6px 0}
+.sk-qty-label{width:72px;height:12px;margin-inline-end:8px}
+.sk-qty-box{width:36px;height:36px;border-radius:9px}
+.sk-qty-box.is-num{width:28px;height:16px}
+.sk-detail-actions{display:grid;grid-template-columns:1fr 1fr 108px;gap:10px;margin-top:6px}
+.sk-detail-btn{height:44px;border-radius:11px}
+
+/* Panier */
+.sk-cart-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:25px;align-items:start}
+.sk-cart-items{display:grid;gap:12px}
+.sk-cart-item{padding:15px;border:1px solid var(--line);border-radius:14px;display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:17px;align-items:center}
+.sk-cart-thumb{width:90px;height:90px;border-radius:10px}
+.sk-cart-copy{display:grid;gap:10px;min-width:0}
+.sk-cart-qty{width:118px;height:28px;border-radius:8px}
+.sk-cart-total{width:76px;height:14px}
+.sk-cart-summary{padding:22px;border-radius:15px;background:#f8f9fb;border:1px solid var(--line);display:grid;gap:12px}
+.sk-summary-row{display:flex;justify-content:space-between;align-items:center;gap:15px;min-height:26px;border-bottom:1px solid #e9eaf0}
+.sk-summary-row>.cs-bar{height:11px}
+.sk-summary-cta{height:44px;border-radius:11px;margin-top:8px}
+
+/* Formulaires (Suivi / Demande) et page générique */
+.sk-form-card{width:100%;max-width:490px;margin:0 auto;padding:23px;border:1px solid var(--line);border-radius:16px;background:#fff;display:grid;gap:10px}
+.sk-field-label{width:38%;height:11px;margin-top:4px}
+.sk-textarea{height:112px;border-radius:9px}
+.sk-submit-btn{height:44px;border-radius:11px;margin-top:6px}
+.sk-request-layout{max-width:950px;margin:25px auto;display:grid;grid-template-columns:.85fr 1fr;gap:60px;align-items:start}
+.sk-request-layout .sk-form-card{max-width:none}
+.sk-generic-card{max-width:520px;margin:30px auto 0;display:grid;justify-items:center;gap:14px;text-align:center}
+.sk-success-circle{width:68px;height:68px;border-radius:50%}
+.sk-generic-card .sk-submit-btn{width:100%}
+
+/* Résultat de suivi (pendant la recherche d'une commande) */
+.sk-track-result{pointer-events:none;user-select:none}
+.sk-track-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.sk-status-pill{width:96px;height:26px;border-radius:99px}
+.sk-track-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:24px 0}
+.sk-track-step{display:grid;justify-items:center;gap:8px}
+.sk-track-dot{width:34px;height:34px;border-radius:50%}
+.sk-track-step-label{width:72%;height:10px}
+.sk-track-summary{padding:20px;border:1px solid var(--line);border-radius:15px;margin-bottom:18px;display:grid;gap:10px}
+.sk-summary-title{width:160px;height:18px;margin-bottom:6px}
+.sk-track-summary .sk-summary-row:last-child{border-bottom:0}
+
+@media(max-width:1050px){
+  .sk-product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sk-catalog-toolbar{flex-wrap:wrap}
+  .sk-filter-controls{flex-wrap:wrap}
+  .sk-model-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sk-detail-actions{grid-template-columns:1fr 1fr}
+  .sk-detail-btn.is-share{grid-column:1/-1}
+}
+@media(max-width:760px){
+  .sk-page{width:min(100% - 30px,600px)}
+  .sk-breadcrumbs{margin-bottom:20px}
+  .sk-h1{height:26px;width:min(230px,72vw)}
+  .sk-h2{height:21px;width:min(190px,62vw)}
+  .sk-page-title{margin-bottom:20px}
+  .sk-section{padding-top:43px;padding-bottom:43px}
+  .sk-section-heading{gap:12px;margin-bottom:20px}
+  .sk-hero{padding:48px 0}
+  .sk-hero-grid{grid-template-columns:1fr;gap:20px}
+  .sk-hero-title{height:34px}
+  .sk-hero-art{height:220px}
+  .sk-hero-phone{width:112px;height:184px;border-radius:22px}
+  .sk-hero-badge{inset-inline-end:4%;bottom:0;width:150px;height:38px}
+  .sk-trust-grid{min-height:70px;gap:8px}
+  .sk-trust-item{gap:6px;flex-direction:column;text-align:center}
+  .sk-trust-icon{width:16px;height:16px}
+  .sk-trust-label{width:82%;height:8px}
+  .sk-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .sk-category-tile{padding:13px 11px;gap:9px}
+  .sk-category-icon{width:34px;height:34px;border-radius:10px}
+  .sk-category-name{height:11px}
+  .sk-category-arrow{display:none}
+  .sk-brand-marquee{gap:10px;margin-inline:15px}
+  .sk-brand-tile{flex-basis:158px;width:158px;min-height:78px;padding:14px}
+  .sk-brand-logo{width:108px;height:32px}
+  .sk-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .sk-product-image{height:135px;margin:10px}
+  .sk-product-body{padding:0 11px 11px;gap:7px}
+  .sk-card-name{height:10px}
+  .sk-card-price{height:13px;width:58%}
+  .sk-card-actions{gap:5px}
+  .sk-card-btn{height:30px;border-radius:8px}
+  .sk-catalog-toolbar{flex-direction:column;align-items:stretch}
+  .sk-catalog-search{width:100%}
+  .sk-search-btn{width:86px}
+  .sk-filter-controls{flex-wrap:wrap;width:100%}
+  .sk-select{flex:1 1 130px;width:auto;min-width:0;max-width:none}
+  .sk-pagination{gap:10px}
+  .sk-page-btn{width:96px}
+  .sk-model-grid{grid-template-columns:1fr}
+  .sk-model-card{grid-template-columns:58px minmax(0,1fr) auto}
+  .sk-model-thumb{width:58px;height:58px}
+  .sk-product-detail{grid-template-columns:1fr;gap:20px;padding:10px 0 40px}
+  .sk-media-stage{height:280px}
+  .sk-cart-layout,.sk-request-layout{grid-template-columns:1fr;gap:20px;margin-top:0}
+  .sk-cart-item{grid-template-columns:65px minmax(0,1fr);gap:12px;padding:12px}
+  .sk-cart-thumb{width:65px;height:65px}
+  .sk-cart-total{grid-column:2;width:70px}
+  .sk-track-steps{gap:6px}
+  .sk-track-dot{width:30px;height:30px}
+}
+@media(prefers-reduced-motion:reduce){
+  .site-content-outlet.is-revealed,.sk-product-image::after{animation:none}
+}
