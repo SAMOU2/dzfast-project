@@ -176,7 +176,7 @@ export default function PartsPage() {
 
         <section className="media-admin-section photo-interaction-note">
           <div className="media-admin-heading"><Box size={18}/><div><b>Affichage interactif gratuit</b><small>Aucun service externe, aucune clé API et aucun fichier 3D à fournir.</small></div></div>
-          <p className="muted small">La boutique utilisera cette photo avec un effet de perspective 2.5D : glissement pour incliner l’image et zoom. Ce rendu interactif ne reconstitue pas les faces cachées et ne remplace pas un vrai modèle 3D GLB.</p>
+          <p className="muted small">La boutique affiche directement cette photo en rotation 3D à 360° manipulable à la main (glisser pour tourner, molette ou pincement pour zoomer), sans onglets ni boutons. Les anciens modèles GLB ou séquences 360° déjà enregistrés restent prioritaires.</p>
         </section>
 
         <div className="checkbox-row"><label><input type="checkbox" checked={!!form.is_new} onChange={event => setForm(old => ({ ...old, is_new: event.target.checked }))}/> Nouveau produit</label><label><input type="checkbox" checked={!!form.is_best_seller} onChange={event => setForm(old => ({ ...old, is_best_seller: event.target.checked }))}/> Meilleure vente</label></div>

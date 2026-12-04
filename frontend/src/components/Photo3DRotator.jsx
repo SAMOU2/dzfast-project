@@ -344,7 +344,7 @@ export default function Photo3DRotator({ photo, partName = '', onReady }) {
       data-testid="photo-3d-stage"
       aria-label={isArabic
         ? `${partName} — عرض دوران ثلاثي الأبعاد. اسحب أفقيًا لتدوير القطعة 360 درجة.`
-        : `${partName} — rotation 3D. Faites glisser pour tourner la pièce à 360 degrés, molette ou boutons pour zoomer.`}
+        : `${partName} — rotation 3D. Faites glisser pour tourner la pièce à 360 degrés, molette ou pincement pour zoomer.`}
     >
       <div className="p3d-backdrop-ring" aria-hidden="true" />
       <div ref={shadowRef} className="p3d-floor-shadow" aria-hidden="true" />
