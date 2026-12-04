@@ -1,21 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, SearchCheck, ShieldCheck, Truck } from 'lucide-react';
 import { api, apiError, imageSrc } from '../api';
 import ProductCard from '../components/ProductCard';
 import BrandLogo from '../components/BrandLogo';
 import { useLanguage } from '../context/LanguageContext';
+import useRefetchOnVisible from '../hooks/useRefetchOnVisible';
 
 const categoryArabic = { Afficheur: 'الشاشة', Batterie: 'البطارية', Caméra: 'الكاميرا', 'Tiroir SIM': 'درج الشريحة' };
 export default function HomePage(){
  const [brands,setBrands]=useState([]);const [categories,setCategories]=useState([]);const [parts,setParts]=useState([]);const [bestSellers,setBestSellers]=useState([]);const [banners,setBanners]=useState([]);const [error,setError]=useState('');
  const { t, isArabic, direction } = useLanguage();
- useEffect(()=>{
-   Promise.all([
+ const loadHome = useCallback(()=>{
+   return Promise.all([
      api.get('/public/brands'), api.get('/public/categories'),
      api.get('/public/parts?new=1&limit=4'), api.get('/public/parts?bestSeller=1&limit=4'), api.get('/public/banners')
-   ]).then(([b,c,p,bs,ba])=>{setBrands(b.data);setCategories(c.data);setParts(p.data.items);setBestSellers(bs.data.items);setBanners(ba.data);}).catch(e=>setError(apiError(e)));
+   ]).then(([b,c,p,bs,ba])=>{setBrands(b.data);setCategories(c.data);setParts(p.data.items);setBestSellers(bs.data.items);setBanners(ba.data);setError('');}).catch(e=>setError(apiError(e)));
  },[]);
+ useEffect(()=>{loadHome();},[loadHome]);
+ // Retour sur l'onglet boutique après un ajout/modif dans l'admin : resynchronisation sans F5.
+ useRefetchOnVisible(loadHome);
  return <main dir={direction}>
   <section className="hero-section"><div className="container hero-grid"><div className="hero-copy"><span className="eyebrow">{t('heroEyebrow')}</span><h1>{t('heroTitle')}</h1><p>{t('heroText')}</p><div className="hero-actions"><Link className="btn btn-primary" to="/catalog">{t('discover')} <ArrowRight size={17}/></Link></div></div><div className="hero-art"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="phone-visual"><span/><i/><b>DZ</b></div><div className="hero-tag"><ShieldCheck size={17}/> {isArabic?'قطع مختارة بعناية':'Pièces sélectionnées'}</div></div></div></section>
   <section className="trust-strip"><div className="container trust-grid"><div><Truck/><span>{isArabic?'التوصيل حسب الولاية':'Livraison selon votre wilaya'}</span></div><div><ShieldCheck/><span>{isArabic?'الطلب بدون حساب':'Commande sans compte'}</span></div><div><SearchCheck/><span>{t('tracking')}</span></div></div></section>

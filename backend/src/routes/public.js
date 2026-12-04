@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import pool from '../config/db.js';
-import { LOW_STOCK_THRESHOLD } from '../config/constants.js';
-import { UNITS_SOLD_SQL, IS_BEST_SELLER_SQL, BEST_SELLER_ORDER_SQL, RECENT_PARTS_ORDER_SQL } from '../utils/partSales.js';
+import { LOW_STOCK_THRESHOLD, NEW_PRODUCT_DAYS } from '../config/constants.js';
+import { UNITS_SOLD_SQL, IS_BEST_SELLER_SQL, BEST_SELLER_ORDER_SQL, RECENT_PARTS_ORDER_SQL, IS_RECENT_PART_SQL, IS_NEW_PRODUCT_SQL } from '../utils/partSales.js';
 import { existingMediaUrl, filterExistingMedia } from '../utils/localMedia.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../utils/httpError.js';
@@ -115,7 +115,7 @@ router.get('/parts', asyncHandler(async (req, res) => {
   for (const [key, field] of [['brandId','p.brand_id'],['modelId','p.model_id'],['categoryId','p.category_id']]) {
     if (req.query[key]) { where.push(`${field} = ?`); values.push(Number(req.query[key])); }
   }
-  if (req.query.new === '1') where.push('p.is_new = 1');
+  if (req.query.new === '1') where.push(IS_NEW_PRODUCT_SQL);
   const bestSellersOnly = req.query.bestSeller === '1';
   if (bestSellersOnly) where.push(IS_BEST_SELLER_SQL);
   if (req.query.lowStock === '1') { where.push('p.stock > 0 AND p.stock <= ?'); values.push(LOW_STOCK_THRESHOLD); }
@@ -130,12 +130,13 @@ router.get('/parts', asyncHandler(async (req, res) => {
       b.id AS brand_id,b.name AS brand_name,m.id AS model_id,m.name AS model_name,
       c.id AS category_id,c.name AS category_name,
       (SELECT pi.image_url FROM part_images pi WHERE pi.part_id=p.id ORDER BY pi.id LIMIT 1) AS image_url,
-      ${UNITS_SOLD_SQL} AS units_sold
+      ${UNITS_SOLD_SQL} AS units_sold,
+      ${IS_RECENT_PART_SQL} AS is_recent
      FROM parts p JOIN brands b ON b.id=p.brand_id JOIN phone_models m ON m.id=p.model_id JOIN categories c ON c.id=p.category_id
      WHERE ${whereSql} ORDER BY ${orderSql} LIMIT ? OFFSET ?`, [...values, limit, offset]
   );
   const items = await Promise.all(rows.map(async row => ({ ...row, image_url: await existingMediaUrl(row.image_url) })));
-  res.json({ items, total: countRows[0].total, page, limit, pages: Math.ceil(countRows[0].total / limit) });
+  res.json({ items, total: countRows[0].total, new_product_days: NEW_PRODUCT_DAYS, page, limit, pages: Math.ceil(countRows[0].total / limit) });
 }));
 
 router.get('/parts/:id', asyncHandler(async (req, res) => {

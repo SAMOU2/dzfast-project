@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { api, apiError, imageSrc, money } from '../api';
 import { buildSalesDays, formatCompactDzd, niceAxisScale } from '../utils/salesChart';
+import useRefetchOnVisible from '../hooks/useRefetchOnVisible';
 
 const orderStatus = {
   nouvelle: 'En attente',
@@ -85,6 +86,7 @@ export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  useRefetchOnVisible(() => setRetry(value => value + 1));
 
   useEffect(() => {
     let active = true;
