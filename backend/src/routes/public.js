@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import pool from '../config/db.js';
+import { LOW_STOCK_THRESHOLD } from '../config/constants.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../utils/httpError.js';
 import { notifyAdmin } from '../utils/notifyAdmin.js';
@@ -113,7 +114,7 @@ router.get('/parts', asyncHandler(async (req, res) => {
   }
   if (req.query.new === '1') where.push('p.is_new = 1');
   if (req.query.bestSeller === '1') where.push('p.is_best_seller = 1');
-  if (req.query.lowStock === '1') where.push('p.stock <= 3');
+  if (req.query.lowStock === '1') { where.push('p.stock <= ?'); values.push(LOW_STOCK_THRESHOLD); }
   const whereSql = where.join(' AND ');
   const [countRows] = await pool.query(
     `SELECT COUNT(*) AS total FROM parts p JOIN brands b ON b.id=p.brand_id JOIN phone_models m ON m.id=p.model_id JOIN categories c ON c.id=p.category_id WHERE ${whereSql}`,

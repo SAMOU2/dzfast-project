@@ -10,6 +10,7 @@ import { requireAuth, requireSuperadmin } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../utils/httpError.js';
 import { uploadDir } from '../config/paths.js';
+import { LOW_STOCK_THRESHOLD } from '../config/constants.js';
 import { getAccessTokenSecret, ACCESS_TOKEN_TTL, REFRESH_TOKEN_TTL_SECONDS } from '../config/jwtKeys.js';
 import { issueRefreshToken, consumeRefreshToken, revokeRefreshToken, revokeAllForAdmin } from '../utils/refreshTokens.js';
 
@@ -227,9 +228,14 @@ router.get('/dashboard', asyncHandler(async (_req, res) => {
   const [lowStock] = await pool.query(
     `SELECT id, name, stock
      FROM parts
-     WHERE stock <= 3
+     WHERE stock <= ?
      ORDER BY stock ASC, name
-     LIMIT 6`
+     LIMIT 6`,
+    [LOW_STOCK_THRESHOLD]
+  );
+  const [[lowStockCount]] = await pool.query(
+    'SELECT COUNT(*) AS count FROM parts WHERE stock <= ?',
+    [LOW_STOCK_THRESHOLD]
   );
 
   const [latestRequests] = await pool.query(
@@ -272,6 +278,8 @@ router.get('/dashboard', asyncHandler(async (_req, res) => {
     sales_last_7_days: salesLast7Days,
     latest_orders: latest,
     low_stock: lowStock,
+    low_stock_total: lowStockCount.count,
+    low_stock_threshold: LOW_STOCK_THRESHOLD,
     latest_requests: latestRequests,
     best_sellers: bestSellers
   });
@@ -285,11 +293,12 @@ router.get('/parts', asyncHandler(async (req, res) => {
   for (const [key, field] of [['brand_id','p.brand_id'],['category_id','p.category_id'],['model_id','p.model_id']]) {
     if (req.query[key]) { where.push(`${field}=?`); values.push(Number(req.query[key])); }
   }
-  if (req.query.stock === 'low') where.push('p.stock <= 3');
+  if (req.query.stock === 'low') { where.push('p.stock <= ?'); values.push(LOW_STOCK_THRESHOLD); }
   if (req.query.stock === 'available') where.push('p.stock > 0');
   if (req.query.stock === 'out') where.push('p.stock = 0');
   const clause = where.join(' AND ');
   const [count] = await pool.query(`SELECT COUNT(*) AS total FROM parts p WHERE ${clause}`, values);
+  const [[catalogCount]] = await pool.query('SELECT COUNT(*) AS total FROM parts');
   const [items] = await pool.query(
     `SELECT p.*,b.name AS brand_name,m.name AS model_name,c.name AS category_name,
       (SELECT pi.image_url FROM part_images pi WHERE pi.part_id=p.id ORDER BY pi.id LIMIT 1) AS image_url,
@@ -297,7 +306,14 @@ router.get('/parts', asyncHandler(async (req, res) => {
      FROM parts p JOIN brands b ON b.id=p.brand_id JOIN phone_models m ON m.id=p.model_id JOIN categories c ON c.id=p.category_id
      WHERE ${clause} ORDER BY p.created_at DESC LIMIT ? OFFSET ?`, [...values, limit, offset]
   );
-  res.json({ items, total: count[0].total, page, limit });
+  res.json({
+    items,
+    total: count[0].total,
+    catalog_total: catalogCount.total,
+    low_stock_threshold: LOW_STOCK_THRESHOLD,
+    page,
+    limit
+  });
 }));
 
 router.get('/parts/:id', asyncHandler(async (req, res) => {
