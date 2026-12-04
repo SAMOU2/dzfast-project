@@ -217,9 +217,6 @@ function ProductSkeleton() {
       <div className="sk-product-detail">
         <div className="sk-media-col">
           <div className="cs-bar sk-media-stage" />
-          <div className="sk-media-thumbs">
-            {Array.from({ length: 4 }, (_, i) => <span className="cs-bar sk-media-thumb" key={`th-${i}`} />)}
-          </div>
         </div>
         <div className="sk-detail-info">
           <span className="cs-bar sk-eyebrow" style={{ width: '62%' }} />

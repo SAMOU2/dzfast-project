@@ -8,7 +8,7 @@
 @media(max-width:760px){.admin-pagination{align-items:flex-start;flex-direction:column}.admin-pagination>div{width:100%}.admin-pagination>div>*{flex:1}}
 
 /* Médias produit : galerie photo, rotation 360° et visualiseur 3D */
-.product-media{min-width:0;display:grid;gap:12px;align-content:start}.media-360-view,.media-3d-view{min-width:0}.media-arrow{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border:1px solid #e5e6eb;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center;color:var(--navy);cursor:pointer}.media-arrow.left{left:12px}.media-arrow.right{right:12px}.media-thumbnails{display:flex;gap:8px;overflow-x:auto;padding:3px 1px}.media-thumbnails button{flex:0 0 62px;width:62px;height:62px;padding:3px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer}.media-thumbnails button.selected{border:2px solid var(--red)}.media-thumbnails img{width:100%;height:100%;object-fit:contain}.media-360-stage{height:390px;position:relative;display:grid;place-items:center;overflow:hidden;background:#f5f6f8;border:1px solid var(--line);border-radius:16px;cursor:ew-resize;touch-action:pan-y;user-select:none}.media-360-stage img{width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}.media-3d-view{min-height:420px}.media-3d-view model-viewer{display:block;width:100%;height:390px;background:#f5f6f8;border:1px solid var(--line);border-radius:16px;--poster-color:#f5f6f8}.media-admin-section{border:1px solid #eceef3;border-radius:12px;padding:14px;display:grid;gap:10px}.media-admin-heading{display:flex;align-items:flex-start;gap:10px;color:var(--red)}.media-admin-heading>div{display:grid;gap:4px;color:var(--navy)}.media-admin-heading b{font-size:12px}.media-admin-heading small{font-size:10px;color:var(--muted);font-weight:500}.current-model3d{display:flex;align-items:center;gap:10px;background:#f6f7fa;border-radius:9px;padding:10px;color:var(--navy);font-size:11px}.current-model3d span{flex:1;min-width:0;overflow-wrap:anywhere}.part-media-flags{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.part-media-flags span{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800;color:var(--navy);background:#f2f3f8;padding:4px 6px;border-radius:99px}.part-media-flags small{font-size:10px;color:var(--muted)}
+.product-media{min-width:0;display:grid;gap:12px;align-content:start}.media-360-view,.media-3d-view{min-width:0}.media-360-stage{height:390px;position:relative;display:grid;place-items:center;overflow:hidden;background:#f5f6f8;border:1px solid var(--line);border-radius:16px;cursor:ew-resize;touch-action:pan-y;user-select:none}.media-360-stage img{width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}.media-3d-view{min-height:420px}.media-3d-view model-viewer{display:block;width:100%;height:390px;background:#f5f6f8;border:1px solid var(--line);border-radius:16px;--poster-color:#f5f6f8}.media-admin-section{border:1px solid #eceef3;border-radius:12px;padding:14px;display:grid;gap:10px}.media-admin-heading{display:flex;align-items:flex-start;gap:10px;color:var(--red)}.media-admin-heading>div{display:grid;gap:4px;color:var(--navy)}.media-admin-heading b{font-size:12px}.media-admin-heading small{font-size:10px;color:var(--muted);font-weight:500}.current-model3d{display:flex;align-items:center;gap:10px;background:#f6f7fa;border-radius:9px;padding:10px;color:var(--navy);font-size:11px}.current-model3d span{flex:1;min-width:0;overflow-wrap:anywhere}.part-media-flags{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.part-media-flags span{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800;color:var(--navy);background:#f2f3f8;padding:4px 6px;border-radius:99px}.part-media-flags small{font-size:10px;color:var(--muted)}
 @media(max-width:760px){.media-360-stage,.media-3d-view model-viewer{height:280px}.current-model3d{align-items:flex-start;flex-wrap:wrap}.current-model3d span{flex-basis:calc(100% - 35px)}}
 
 
@@ -525,7 +525,6 @@ html[dir="rtl"] .footer-links{direction:rtl}
 /* Rotation 3D d'une simple photo importée (volume extrudé GPU, sans dépendance) */
 .media-spin3d-view{min-width:0}
 .media-spin3d-wrap{position:relative}
-.media-spin3d-wrap .media-arrow{z-index:6}
 .p3d-stage{
   position:relative;height:390px;border:1px solid var(--line);border-radius:16px;overflow:hidden;
   display:grid;place-items:center;isolation:isolate;cursor:grab;touch-action:pan-y;
@@ -950,8 +949,6 @@ html[dir="rtl"] .footer-links{direction:rtl}
 .sk-product-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:55px;padding:30px 0 55px}
 .sk-media-col{min-width:0;display:grid;gap:12px;align-content:start}
 .sk-media-stage{height:390px;border-radius:16px;border:1px solid var(--line)}
-.sk-media-thumbs{display:flex;gap:8px;overflow:hidden}
-.sk-media-thumb{flex:0 0 62px;width:62px;height:62px;border-radius:9px}
 .sk-detail-info{display:grid;gap:14px;align-content:start;min-width:0;padding-top:6px}
 .sk-detail-title{width:88%;height:30px;border-radius:8px}
 .sk-detail-price{width:150px;height:25px;border-radius:7px;margin:4px 0}
