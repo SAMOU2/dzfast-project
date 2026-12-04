@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import pool from '../config/db.js';
 import { LOW_STOCK_THRESHOLD } from '../config/constants.js';
 import { UNITS_SOLD_SQL, IS_BEST_SELLER_SQL, BEST_SELLER_ORDER_SQL, RECENT_PARTS_ORDER_SQL } from '../utils/partSales.js';
+import { existingMediaUrl, filterExistingMedia } from '../utils/localMedia.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../utils/httpError.js';
 import { notifyAdmin } from '../utils/notifyAdmin.js';
@@ -25,7 +26,8 @@ router.get('/share/parts/:id', asyncHandler(async (req, res) => {
   const siteUrl = String(process.env.PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
   const apiOrigin = `${req.protocol}://${req.get('host')}`;
   const canonical = `${siteUrl}/piece/${part.id}`;
-  const image = part.image_url ? (String(part.image_url).startsWith('http') ? part.image_url : `${apiOrigin}${part.image_url}`) : '';
+  const validImage = await existingMediaUrl(part.image_url);
+  const image = validImage ? (String(validImage).startsWith('http') ? validImage : `${apiOrigin}${validImage}`) : '';
   const title = `${part.name} | DZFAST`;
   const description = String(part.description || `Pièce détachée ${part.name} disponible chez DZFAST.`).slice(0, 300);
   res.type('html').send(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}"><meta property="og:type" content="product"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:image" content="${escapeHtml(image)}"><meta property="product:price:amount" content="${escapeHtml(part.price)}"><meta property="product:price:currency" content="DZD"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(title)}"><meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${escapeHtml(image)}"><meta http-equiv="refresh" content="0;url=${escapeHtml(canonical)}"></head><body><p><a href="${escapeHtml(canonical)}">Voir ${escapeHtml(part.name)} sur DZFAST</a></p></body></html>`);
@@ -116,7 +118,7 @@ router.get('/parts', asyncHandler(async (req, res) => {
   if (req.query.new === '1') where.push('p.is_new = 1');
   const bestSellersOnly = req.query.bestSeller === '1';
   if (bestSellersOnly) where.push(IS_BEST_SELLER_SQL);
-  if (req.query.lowStock === '1') { where.push('p.stock <= ?'); values.push(LOW_STOCK_THRESHOLD); }
+  if (req.query.lowStock === '1') { where.push('p.stock > 0 AND p.stock <= ?'); values.push(LOW_STOCK_THRESHOLD); }
   const whereSql = where.join(' AND ');
   const orderSql = bestSellersOnly ? BEST_SELLER_ORDER_SQL : RECENT_PARTS_ORDER_SQL;
   const [countRows] = await pool.query(
@@ -132,7 +134,8 @@ router.get('/parts', asyncHandler(async (req, res) => {
      FROM parts p JOIN brands b ON b.id=p.brand_id JOIN phone_models m ON m.id=p.model_id JOIN categories c ON c.id=p.category_id
      WHERE ${whereSql} ORDER BY ${orderSql} LIMIT ? OFFSET ?`, [...values, limit, offset]
   );
-  res.json({ items: rows, total: countRows[0].total, page, limit, pages: Math.ceil(countRows[0].total / limit) });
+  const items = await Promise.all(rows.map(async row => ({ ...row, image_url: await existingMediaUrl(row.image_url) })));
+  res.json({ items, total: countRows[0].total, page, limit, pages: Math.ceil(countRows[0].total / limit) });
 }));
 
 router.get('/parts/:id', asyncHandler(async (req, res) => {
@@ -142,9 +145,15 @@ router.get('/parts/:id', asyncHandler(async (req, res) => {
      WHERE p.id = ? OR p.slug = ? LIMIT 1`, [req.params.id, req.params.id]
   );
   if (!rows.length) throw new HttpError(404, 'Pièce introuvable.');
-  const [images] = await pool.query('SELECT id, image_url FROM part_images WHERE part_id = ? ORDER BY id', [rows[0].id]);
-  const [images360] = await pool.query('SELECT id, image_url, frame_order FROM part_360_images WHERE part_id = ? ORDER BY frame_order, id', [rows[0].id]);
-  res.json({ ...rows[0], images, images360 });
+  const [rawImages] = await pool.query('SELECT id, image_url FROM part_images WHERE part_id = ? ORDER BY id', [rows[0].id]);
+  const [rawImages360] = await pool.query('SELECT id, image_url, frame_order FROM part_360_images WHERE part_id = ? ORDER BY frame_order, id', [rows[0].id]);
+  // Ne renvoie jamais une URL /uploads/... dont le fichier a disparu du disque (évite « vue 1 sur 1 » cassée).
+  const [images, images360, model3dUrl] = await Promise.all([
+    filterExistingMedia(rawImages),
+    filterExistingMedia(rawImages360),
+    existingMediaUrl(rows[0].model_3d_url)
+  ]);
+  res.json({ ...rows[0], model_3d_url: model3dUrl, images, images360 });
 }));
 
 router.post('/requests', asyncHandler(async (req, res) => {

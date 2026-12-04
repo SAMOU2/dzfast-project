@@ -146,9 +146,10 @@ export default function PartsPage() {
   const lowStockThreshold = Number(data.low_stock_threshold ?? 5);
   const catalogTotal = Number(data.catalog_total ?? data.total);
   const hasActiveFilters = Boolean(filters.search || filters.brand_id || filters.category_id || filters.stock || filters.highlight);
-  const stockFilterLabel = filters.stock === 'low'
-    ? `Stock faible (≤ ${lowStockThreshold})`
-    : filters.stock === 'available' ? 'Disponible' : filters.stock === 'out' ? 'Rupture' : '';
+  const stockFilterLabel = filters.stock === 'healthy'
+    ? `En stock (> ${lowStockThreshold})`
+    : filters.stock === 'low' ? `Stock faible (1 à ${lowStockThreshold})`
+      : filters.stock === 'out' ? 'Rupture (0)' : filters.stock === 'available' ? 'Disponible (> 0)' : '';
 
   return <>
     <div className="admin-page-heading">
@@ -162,7 +163,7 @@ export default function PartsPage() {
         <label className="admin-search"><Search size={17}/><input placeholder="Rechercher une pièce..." value={filters.search} onChange={event => { setFilters(old => ({ ...old, search: event.target.value })); setPage(1); }}/></label>
         <select aria-label="Filtrer par marque" value={filters.brand_id} onChange={event => { setFilters(old => ({ ...old, brand_id: event.target.value })); setPage(1); }}><option value="">Toutes les marques</option>{brands.map(brand => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select>
         <select aria-label="Filtrer par catégorie" value={filters.category_id} onChange={event => { setFilters(old => ({ ...old, category_id: event.target.value })); setPage(1); }}><option value="">Toutes les catégories</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
-        <select aria-label="Filtrer par stock" value={filters.stock} onChange={event => { setFilters(old => ({ ...old, stock: event.target.value })); setPage(1); }}><option value="">Tout le stock</option><option value="low">Stock faible (≤ {lowStockThreshold})</option><option value="available">Disponible</option><option value="out">Rupture</option></select>
+        <select aria-label="Filtrer par stock" value={filters.stock} onChange={event => { setFilters(old => ({ ...old, stock: event.target.value })); setPage(1); }}><option value="">Tout le stock</option><option value="healthy">En stock (&gt; {lowStockThreshold})</option><option value="low">Stock faible (1 à {lowStockThreshold})</option><option value="out">Rupture (0)</option></select>
         <select aria-label="Filtrer par mise en avant" value={filters.highlight} onChange={event => { setFilters(old => ({ ...old, highlight: event.target.value })); setPage(1); }}><option value="">Toutes les mises en avant</option><option value="new">Nouveaux produits</option><option value="bestSeller">Meilleures ventes</option></select>
       </div>
       {hasActiveFilters && <div className="parts-active-filters">
@@ -185,8 +186,8 @@ export default function PartsPage() {
           <td><div className="table-actions"><button onClick={() => openEdit(part.id)} aria-label="Modifier"><Edit3 size={16}/></button><button onClick={() => remove(part.id)} aria-label="Supprimer"><Trash2 size={16}/></button></div></td>
         </tr>)}</tbody></table></div>
       {!data.items.length && (hasActiveFilters && catalogTotal > 0 ? <div className="empty-state parts-empty-filtered">
-        <b>Aucune pièce ne correspond {filters.stock === 'low' ? `au filtre « Stock faible (≤ ${lowStockThreshold}) »` : 'à ces filtres'}.</b>
-        <p>Votre catalogue contient bien <strong>{catalogTotal} pièce(s)</strong>{filters.stock === 'low' ? `, mais aucune n’a un stock inférieur ou égal à ${lowStockThreshold}.` : '.'}</p>
+        <b>Aucune pièce ne correspond {stockFilterLabel ? `au filtre « ${stockFilterLabel} »` : 'à ces filtres'}.</b>
+        <p>Votre catalogue contient bien <strong>{catalogTotal} pièce(s)</strong>{filters.stock === 'low' ? `, mais aucune n’a un stock entre 1 et ${lowStockThreshold}.` : filters.stock === 'healthy' ? `, mais aucune n’a un stock supérieur à ${lowStockThreshold}.` : filters.stock === 'out' ? ' et aucune n’est en rupture de stock.' : '.'}</p>
         <button type="button" className="btn btn-primary btn-small" onClick={resetFilters}>Voir toutes les pièces ({catalogTotal})</button>
       </div> : <p className="empty-state">Aucune pièce trouvée.</p>)}
       {data.total > data.limit && <div className="admin-pagination"><span>{data.total} pièce(s) · Page {data.page}</span><div><button className="btn btn-outline btn-small" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Précédent</button><button className="btn btn-outline btn-small" disabled={page * data.limit >= data.total} onClick={() => setPage(value => value + 1)}>Suivant</button></div></div>}

@@ -16,10 +16,12 @@ function MediaSkeleton({ label = 'Chargement...' }) {
  * la meilleure vue interactive disponible s'affiche directement et se manipule à la main.
  * Priorité : modèle GLB existant > vraies vues 360° > rotation 3D générée depuis la photo.
  */
-const resolveMode = ({ hasLegacy3d, hasFrames, hasPhotos, modelError }) => {
+const resolveMode = ({ hasLegacy3d, hasFrames, hasPhotos, modelError, frameError }) => {
   if (hasLegacy3d && (!modelError || (!hasFrames && !hasPhotos))) return '3d';
-  if (hasFrames) return '360';
+  // Une séquence 360° exige au moins 2 vues valides ; si une vue est cassée, la photo principale prend le relais.
+  if (hasFrames && (!frameError || !hasPhotos)) return '360';
   if (hasPhotos) return 'spin3d';
+  if (hasFrames) return '360';
   return 'empty';
 };
 
@@ -31,6 +33,7 @@ export default function ProductMediaViewer({ part }) {
   const [frameIndex, setFrameIndex] = useState(0);
   const [frameLoaded, setFrameLoaded] = useState(false);
   const [hasDragged360, setHasDragged360] = useState(false);
+  const [frameError, setFrameError] = useState(false);
   const [modelReady, setModelReady] = useState(false);
   const [modelError, setModelError] = useState(false);
   const [modelModuleReady, setModelModuleReady] = useState(false);
@@ -40,9 +43,10 @@ export default function ProductMediaViewer({ part }) {
 
   const mode = resolveMode({
     hasLegacy3d,
-    hasFrames: frames.length > 0,
+    hasFrames: frames.length >= 2,
     hasPhotos: gallery.length > 0,
-    modelError
+    modelError,
+    frameError
   });
 
   useEffect(() => {
@@ -50,6 +54,7 @@ export default function ProductMediaViewer({ part }) {
     setFrameIndex(0);
     setFrameLoaded(false);
     setHasDragged360(false);
+    setFrameError(false);
     setModelReady(false);
     setModelError(false);
     setModelModuleReady(false);
@@ -154,9 +159,9 @@ export default function ProductMediaViewer({ part }) {
         role="img"
         aria-label={isArabic ? `${part.name}. اسحب أفقياً لتدوير القطعة 360 درجة.` : `${part.name}. Faites glisser horizontalement pour tourner la pièce à 360 degrés.`}
       >
-        {!frameLoaded && <MediaSkeleton label={isArabic ? 'جارٍ تحميل عرض 360°...' : 'Chargement de la vue 360°…'}/>}
-        <img key={currentFrame.image_url} src={imageSrc(currentFrame.image_url)} alt={`${part.name} - vue ${frameIndex + 1} sur ${frames.length}`} draggable="false" decoding="async" onLoad={() => setFrameLoaded(true)} onError={() => setFrameLoaded(true)} style={{ opacity: frameLoaded ? 1 : 0 }}/>
-        {!hasDragged360 && <span className="media-photo-hint media-360-hint"><RotateCw size={14}/> {isArabic ? 'اسحب باليد لتدوير القطعة' : 'Glissez à la main pour tourner à 360°'}</span>}
+        {!frameLoaded && !frameError && <MediaSkeleton label={isArabic ? 'جارٍ تحميل عرض 360°...' : 'Chargement de la vue 360°…'}/>}
+        {frameError ? <div className="detail-placeholder">DZFAST</div> : <img key={currentFrame.image_url} src={imageSrc(currentFrame.image_url)} alt={`${part.name} - vue ${frameIndex + 1} sur ${frames.length}`} draggable="false" decoding="async" onLoad={() => setFrameLoaded(true)} onError={() => { setFrameLoaded(true); setFrameError(true); }} style={{ opacity: frameLoaded ? 1 : 0 }}/>}
+        {!frameError && !hasDragged360 && <span className="media-photo-hint media-360-hint"><RotateCw size={14}/> {isArabic ? 'اسحب باليد لتدوير القطعة' : 'Glissez à la main pour tourner à 360°'}</span>}
       </div>
     </div>}
 

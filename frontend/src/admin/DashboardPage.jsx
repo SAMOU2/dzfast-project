@@ -15,6 +15,7 @@ const orderStatus = {
   annulee: 'Annulée'
 };
 const requestStatus = { nouvelle: 'En cours', traitee: 'Traitée' };
+const stockStateOf = (qty, threshold) => (Number(qty) === 0 ? 'out' : Number(qty) <= Number(threshold) ? 'low' : 'healthy');
 const number = value => new Intl.NumberFormat('fr-DZ').format(Number(value || 0));
 const dateLabel = value => value ? new Date(value).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '—';
 const dateTimeLabel = value => value ? new Date(value).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -96,6 +97,15 @@ export default function DashboardPage() {
   const salesDays = useMemo(() => buildSalesDays(data?.sales_last_7_days || []), [data?.sales_last_7_days]);
   const totalSales7d = salesDays.reduce((sum, day) => sum + day.value, 0);
   const totalOrders7d = salesDays.reduce((sum, day) => sum + day.ordersCount, 0);
+  const stock = data?.stock_overview || {
+    threshold: data?.low_stock_threshold ?? 5,
+    total_parts: data?.parts_total ?? 0,
+    total_units: 0,
+    healthy: 0,
+    low: 0,
+    out_of_stock: 0
+  };
+  const stockParts = data?.stock_parts || data?.low_stock || [];
 
   if (error) {
     return (
@@ -150,15 +160,22 @@ export default function DashboardPage() {
             ))}</div> : <p className="dashboard-empty">Les produits les plus vendus apparaîtront après les premières commandes.</p>}
           </article>
 
-          <article className="dashboard-card">
-            <div className="dashboard-card-heading"><div className="dashboard-card-title"><CircleAlert size={18} className="dashboard-warning" /><div><h2>Stock faible</h2><p>Seuil ≤ {number(data.low_stock_threshold ?? 5)} unité(s) · {number(data.low_stock_total ?? (data.low_stock || []).length)} pièce(s)</p></div></div><Link to="/admin/pieces?stock=low">Voir tout <ArrowUpRight size={14} /></Link></div>
-            {(data.low_stock || []).length ? <div className="dashboard-low-stock-list">{data.low_stock.map(product => (
-              <Link to={`/admin/pieces?search=${encodeURIComponent(product.name)}`} className="dashboard-low-stock-row" key={product.id}>
-                <span className="dashboard-stock-dot" />
+          <article className="dashboard-card dashboard-stock-card">
+            <div className="dashboard-card-heading"><div className="dashboard-card-title"><Boxes size={18} className="dashboard-warning" /><div><h2>État du stock</h2><p>{number(stock.total_parts)} référence(s) · {number(stock.total_units)} unité(s) au total</p></div></div><Link to="/admin/pieces">Voir tout <ArrowUpRight size={14} /></Link></div>
+            <div className="dashboard-stock-summary">
+              <Link to="/admin/pieces?stock=healthy" className="dashboard-stock-pill is-healthy"><b>{number(stock.healthy)}</b> En stock (&gt; {number(stock.threshold)})</Link>
+              <Link to="/admin/pieces?stock=low" className="dashboard-stock-pill is-low"><b>{number(stock.low)}</b> Faible (1–{number(stock.threshold)})</Link>
+              <Link to="/admin/pieces?stock=out" className="dashboard-stock-pill is-out"><b>{number(stock.out_of_stock)}</b> Rupture (0)</Link>
+            </div>
+            {stockParts.length ? <div className="dashboard-low-stock-list">{stockParts.slice(0, 5).map(product => {
+              const state = stockStateOf(product.stock, stock.threshold);
+              return <Link to={`/admin/pieces?search=${encodeURIComponent(product.name)}`} className="dashboard-low-stock-row" key={product.id}>
+                <span className={`dashboard-stock-dot is-${state}`} />
                 <span>{product.name}</span>
-                <b className={Number(product.stock) === 0 ? 'is-out' : ''}>{number(product.stock)}</b>
-              </Link>
-            ))}</div> : <p className="dashboard-empty">Aucune pièce sous le seuil de {number(data.low_stock_threshold ?? 5)} unité(s).</p>}
+                <small className={`dashboard-stock-state is-${state}`}>{state === 'out' ? 'Rupture' : state === 'low' ? 'Faible' : 'En stock'}</small>
+                <b className={`is-${state}`}>{number(product.stock)}</b>
+              </Link>;
+            })}</div> : <p className="dashboard-empty">Aucune pièce au catalogue pour le moment.</p>}
           </article>
         </div>
       </section>
