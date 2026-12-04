@@ -96,7 +96,7 @@ function PartsSkeleton() {
     <>
       <PageHeading actions={1} />
       <section className="cs-panel cs-list-panel">
-        <FilterBar selects={3} />
+        <FilterBar selects={4} />
         <TableRows rows={10} template="40px 1.7fr 1fr 1fr .8fr .8fr .9fr 62px" leading="thumb" actions pillCol={6} />
       </section>
     </>

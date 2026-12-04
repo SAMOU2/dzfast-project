@@ -140,7 +140,7 @@ export default function DashboardPage() {
 
         <div className="dashboard-right-stack">
           <article className="dashboard-card">
-            <div className="dashboard-card-heading"><div className="dashboard-card-title"><Flame size={19} className="dashboard-fire" /><h2>Produits populaires</h2></div><Link to="/admin/pieces">Voir tout <ArrowUpRight size={14} /></Link></div>
+            <div className="dashboard-card-heading"><div className="dashboard-card-title"><Flame size={19} className="dashboard-fire" /><h2>Produits populaires</h2></div><Link to="/admin/pieces?bestSeller=1">Voir tout <ArrowUpRight size={14} /></Link></div>
             {(data.best_sellers || []).length ? <div className="dashboard-products-list">{data.best_sellers.map((product, index) => (
               <Link to={`/admin/pieces?search=${encodeURIComponent(product.name)}`} className="dashboard-product-row" key={`${product.id}-${product.name}`}>
                 <div className="dashboard-product-image">{product.image_url ? <img src={imageSrc(product.image_url)} alt="" loading="lazy" /> : <Boxes size={21} />}</div>
@@ -151,14 +151,14 @@ export default function DashboardPage() {
           </article>
 
           <article className="dashboard-card">
-            <div className="dashboard-card-heading"><div className="dashboard-card-title"><CircleAlert size={18} className="dashboard-warning" /><h2>Stock faible</h2></div><Link to="/admin/pieces?stock=low">Voir tout <ArrowUpRight size={14} /></Link></div>
+            <div className="dashboard-card-heading"><div className="dashboard-card-title"><CircleAlert size={18} className="dashboard-warning" /><div><h2>Stock faible</h2><p>Seuil ≤ {number(data.low_stock_threshold ?? 5)} unité(s) · {number(data.low_stock_total ?? (data.low_stock || []).length)} pièce(s)</p></div></div><Link to="/admin/pieces?stock=low">Voir tout <ArrowUpRight size={14} /></Link></div>
             {(data.low_stock || []).length ? <div className="dashboard-low-stock-list">{data.low_stock.map(product => (
               <Link to={`/admin/pieces?search=${encodeURIComponent(product.name)}`} className="dashboard-low-stock-row" key={product.id}>
                 <span className="dashboard-stock-dot" />
                 <span>{product.name}</span>
                 <b className={Number(product.stock) === 0 ? 'is-out' : ''}>{number(product.stock)}</b>
               </Link>
-            ))}</div> : <p className="dashboard-empty">Aucune pièce en stock faible.</p>}
+            ))}</div> : <p className="dashboard-empty">Aucune pièce sous le seuil de {number(data.low_stock_threshold ?? 5)} unité(s).</p>}
           </article>
         </div>
       </section>
