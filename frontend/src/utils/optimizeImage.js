@@ -1,5 +1,5 @@
 /** Resize/compress user-selected images in the browser before upload. */
-export async function optimizeImage(file, { maxDimension = 1440, quality = 0.82 } = {}) {
+export async function optimizeImage(file, { maxDimension = 1440, quality = 0.82, alpha = false } = {}) {
   if (!file || !file.type?.startsWith('image/')) return file;
   if (typeof createImageBitmap !== 'function') return file;
   let bitmap;
@@ -11,7 +11,7 @@ export async function optimizeImage(file, { maxDimension = 1440, quality = 0.82 
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const context = canvas.getContext('2d', { alpha: false });
+    const context = canvas.getContext('2d', { alpha });
     context.drawImage(bitmap, 0, 0, width, height);
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
     if (!blob || blob.size >= file.size) return file;
