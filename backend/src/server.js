@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 dotenv.config();
+import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -33,7 +34,19 @@ app.use(cors({ origin: (origin, callback) => {
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
-app.use('/uploads', express.static(uploadDir, { maxAge: '7d', immutable: true }));
+app.use('/uploads', express.static(uploadDir, {
+  etag: true,
+  setHeaders: (res, filePath) => {
+    // Les visuels demo-*.webp sont réécrits sous le MÊME nom par `npm run seed:demo` : revalidation ETag à chaque
+    // chargement (304 si inchangé) pour ne jamais figer une ancienne version opaque 7 jours dans le navigateur.
+    if (/^demo-.*\.webp$/i.test(path.basename(filePath))) {
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    } else {
+      // Les uploads admin ont un nom unique (Date.now()-aléatoire) : cache long immutable sûr.
+      res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    }
+  }
+}));
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, message: { message: 'Trop de tentatives. Réessayez dans 15 minutes.' } });
 const refreshLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false, message: { message: 'Trop de rafraîchissements de session. Réessayez plus tard.' } });

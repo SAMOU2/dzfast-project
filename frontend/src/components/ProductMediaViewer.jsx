@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import { imageSrc } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import Photo3DRotator from './Photo3DRotator';
@@ -12,9 +12,9 @@ function MediaSkeleton({ label = 'Chargement...' }) {
 }
 
 /**
- * Aucun onglet ni bouton de changement de vue sur AUCUNE pièce :
- * la meilleure vue interactive disponible s'affiche directement et se manipule à la main.
- * Priorité : modèle GLB existant > vraies vues 360° > rotation 3D générée depuis la photo.
+ * Une seule photo principale par pièce (comme dans l'admin) : aucune flèche ni rangée de vignettes.
+ * La meilleure vue interactive disponible s'affiche directement et se manipule à la main.
+ * Priorité : modèle GLB existant > vraies vues 360° > rotation 3D générée depuis la photo principale.
  */
 const resolveMode = ({ hasLegacy3d, hasFrames, hasPhotos, modelError, frameError }) => {
   if (hasLegacy3d && (!modelError || (!hasFrames && !hasPhotos))) return '3d';
@@ -26,10 +26,11 @@ const resolveMode = ({ hasLegacy3d, hasFrames, hasPhotos, modelError, frameError
 };
 
 export default function ProductMediaViewer({ part }) {
-  const gallery = part.images || [];
+  // Garde-fou client : même si une réponse contient plusieurs lignes images, seule la photo principale est affichée.
+  const mainPhoto = (part.images || [])[0] || null;
+  const hasMainPhoto = Boolean(mainPhoto);
   const frames = part.images360 || [];
   const hasLegacy3d = Boolean(part.model_3d_url);
-  const [photoIndex, setPhotoIndex] = useState(0);
   const [frameIndex, setFrameIndex] = useState(0);
   const [frameLoaded, setFrameLoaded] = useState(false);
   const [hasDragged360, setHasDragged360] = useState(false);
@@ -44,13 +45,12 @@ export default function ProductMediaViewer({ part }) {
   const mode = resolveMode({
     hasLegacy3d,
     hasFrames: frames.length >= 2,
-    hasPhotos: gallery.length > 0,
+    hasPhotos: hasMainPhoto,
     modelError,
     frameError
   });
 
   useEffect(() => {
-    setPhotoIndex(0);
     setFrameIndex(0);
     setFrameLoaded(false);
     setHasDragged360(false);
@@ -125,27 +125,17 @@ export default function ProductMediaViewer({ part }) {
 
   const finish360Pointer = () => { drag360Ref.current = null; };
 
-  const selectPhoto = index => {
-    setPhotoIndex((index + gallery.length) % gallery.length);
-  };
-
   if (mode === 'empty') {
     return <div className="detail-gallery"><div className="detail-placeholder">DZFAST</div></div>;
   }
 
-  const selectedPhoto = gallery[Math.min(photoIndex, gallery.length - 1)];
   const currentFrame = frames[Math.min(frameIndex, frames.length - 1)];
 
   return <section className="product-media" aria-label={isArabic ? `وسائط ${part.name}` : `Médias de ${part.name}`}>
-    {mode === 'spin3d' && selectedPhoto && <div className="media-spin3d-view">
+    {mode === 'spin3d' && mainPhoto && <div className="media-spin3d-view">
       <div className="media-spin3d-wrap">
-        <Photo3DRotator key={selectedPhoto.image_url} photo={selectedPhoto} partName={part.name}/>
-        {gallery.length > 1 && <>
-          <button className="media-arrow left" type="button" aria-label={isArabic ? 'الصورة السابقة' : 'Photo précédente'} onPointerDown={event => event.stopPropagation()} onClick={() => selectPhoto(photoIndex - 1)}><ChevronLeft/></button>
-          <button className="media-arrow right" type="button" aria-label={isArabic ? 'الصورة التالية' : 'Photo suivante'} onPointerDown={event => event.stopPropagation()} onClick={() => selectPhoto(photoIndex + 1)}><ChevronRight/></button>
-        </>}
+        <Photo3DRotator key={mainPhoto.image_url} photo={mainPhoto} partName={part.name}/>
       </div>
-      {gallery.length > 1 && <div className="media-thumbnails">{gallery.map((image, index) => <button key={image.id || image.image_url} type="button" className={index === photoIndex ? 'selected' : ''} onClick={() => selectPhoto(index)} aria-label={`${isArabic ? 'عرض الصورة' : 'Afficher la photo'} ${index + 1}`}><img src={imageSrc(image.image_url)} alt="" loading="lazy" decoding="async"/></button>)}</div>}
     </div>}
 
     {mode === '360' && currentFrame && <div className="media-360-view">
@@ -168,7 +158,7 @@ export default function ProductMediaViewer({ part }) {
     {mode === '3d' && hasLegacy3d && <div className="media-3d-view">
       {(!modelReady || !modelModuleReady) && !modelError && <MediaSkeleton label={isArabic ? 'جارٍ تحميل النموذج ثلاثي الأبعاد...' : 'Chargement du modèle 3D…'}/>}
       {modelError && <div className="media-3d-error">Le modèle 3D n’a pas pu être chargé. Vérifiez le fichier GLB.</div>}
-      {modelModuleReady && <model-viewer ref={modelViewerRef} src={imageSrc(part.model_3d_url)} poster={gallery[0]?.image_url ? imageSrc(gallery[0].image_url) : undefined} alt={`Modèle 3D de ${part.name}`} camera-controls shadow-intensity="1" exposure="1" interaction-prompt="none" loading="lazy" reveal="auto" touch-action="pan-y" style={{ opacity: modelReady ? 1 : 0 }}/>}
+      {modelModuleReady && <model-viewer ref={modelViewerRef} src={imageSrc(part.model_3d_url)} poster={mainPhoto?.image_url ? imageSrc(mainPhoto.image_url) : undefined} alt={`Modèle 3D de ${part.name}`} camera-controls shadow-intensity="1" exposure="1" interaction-prompt="none" loading="lazy" reveal="auto" touch-action="pan-y" style={{ opacity: modelReady ? 1 : 0 }}/>}
     </div>}
   </section>;
 }

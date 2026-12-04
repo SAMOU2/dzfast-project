@@ -81,9 +81,27 @@ function slugify(value) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 180) || `element-${Date.now()}`;
 }
 function imageUrl(file) { return file ? `/uploads/${file.filename}` : null; }
+async function isMediaStillReferenced(url) {
+  const queries = [
+    'SELECT 1 FROM part_images WHERE image_url = ? LIMIT 1',
+    'SELECT 1 FROM part_360_images WHERE image_url = ? LIMIT 1',
+    'SELECT 1 FROM parts WHERE model_3d_url = ? LIMIT 1',
+    'SELECT 1 FROM banners WHERE image_url = ? LIMIT 1',
+    'SELECT 1 FROM brands WHERE logo_url = ? LIMIT 1',
+    'SELECT 1 FROM categories WHERE icon_url = ? LIMIT 1',
+    'SELECT 1 FROM phone_models WHERE image_url = ? LIMIT 1'
+  ];
+  for (const sql of queries) {
+    const [rows] = await pool.query(sql, [url]);
+    if (rows.length) return true;
+  }
+  return false;
+}
 async function removeLocalFiles(urls = []) {
-  for (const url of urls.filter(Boolean)) {
+  for (const url of [...new Set(urls.filter(Boolean))]) {
     if (!String(url).startsWith('/uploads/')) continue;
+    // Ne jamais effacer du disque un fichier encore utilisé ailleurs (ex. visuels demo-*.webp partagés par plusieurs pièces).
+    if (await isMediaStillReferenced(url)) continue;
     const filePath = path.resolve(uploadDir, path.basename(url));
     try { await fs.unlink(filePath); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
@@ -356,8 +374,8 @@ router.get('/parts/:id', asyncHandler(async (req, res) => {
   if (!rows.length) throw new HttpError(404, 'Pièce introuvable.');
   const [rawImages] = await pool.execute('SELECT id,image_url FROM part_images WHERE part_id=? ORDER BY id', [req.params.id]);
   const [rawImages360] = await pool.execute('SELECT id,image_url,frame_order FROM part_360_images WHERE part_id=? ORDER BY frame_order,id', [req.params.id]);
-  const [images, images360] = await Promise.all([filterExistingMedia(rawImages), filterExistingMedia(rawImages360)]);
-  res.json({ ...rows[0], images, images360 });
+  const [existingImages, images360] = await Promise.all([filterExistingMedia(rawImages), filterExistingMedia(rawImages360)]);
+  res.json({ ...rows[0], images: existingImages.slice(0, 1), images360 });
 }));
 
 router.post('/parts', uploadPartMedia, asyncHandler(async (req, res) => {
@@ -426,7 +444,14 @@ router.put('/parts/:id', uploadPartMedia, asyncHandler(async (req, res) => {
         'UPDATE parts SET brand_id=?,model_id=?,category_id=?,name=?,description=?,model_3d_url=?,price=?,stock=?,is_new=?,is_best_seller=? WHERE id=?',
         [Number(brand_id),Number(model_id),Number(category_id),String(name).trim(),String(description || ''),nextModel3dUrl,Number(price),Number(stock),is_new === 'true' || is_new === '1' ? 1 : 0,is_best_seller === 'true' || is_best_seller === '1' ? 1 : 0,req.params.id]
       );
-      if (remove_image_ids) {
+      const newImages = filesFor(req, 'images');
+      if (newImages.length) {
+        // Remplacement de la photo principale : purge TOUTES les anciennes lignes part_images de la pièce
+        // (y compris d'éventuelles lignes supplémentaires héritées d'un ancien seed/import) pour garantir 1 seule photo.
+        const [old] = await connection.query('SELECT image_url FROM part_images WHERE part_id=?', [req.params.id]);
+        removedUrls.push(...old.map(row => row.image_url));
+        await connection.query('DELETE FROM part_images WHERE part_id=?', [req.params.id]);
+      } else if (remove_image_ids) {
         const ids = String(remove_image_ids).split(',').map(Number).filter(Number.isInteger);
         if (ids.length) {
           const [old] = await connection.query(`SELECT image_url FROM part_images WHERE part_id=? AND id IN (${ids.map(() => '?').join(',')})`, [req.params.id,...ids]);
@@ -442,7 +467,7 @@ router.put('/parts/:id', uploadPartMedia, asyncHandler(async (req, res) => {
           await connection.query(`DELETE FROM part_360_images WHERE part_id=? AND id IN (${ids.map(() => '?').join(',')})`, [req.params.id,...ids]);
         }
       }
-      for (const file of filesFor(req, 'images')) {
+      for (const file of newImages) {
         await connection.execute('INSERT INTO part_images (part_id,image_url) VALUES (?,?)', [req.params.id,imageUrl(file)]);
       }
       await connection.commit();

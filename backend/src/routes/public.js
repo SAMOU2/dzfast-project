@@ -149,11 +149,14 @@ router.get('/parts/:id', asyncHandler(async (req, res) => {
   const [rawImages] = await pool.query('SELECT id, image_url FROM part_images WHERE part_id = ? ORDER BY id', [rows[0].id]);
   const [rawImages360] = await pool.query('SELECT id, image_url, frame_order FROM part_360_images WHERE part_id = ? ORDER BY frame_order, id', [rows[0].id]);
   // Ne renvoie jamais une URL /uploads/... dont le fichier a disparu du disque (évite « vue 1 sur 1 » cassée).
-  const [images, images360, model3dUrl] = await Promise.all([
+  const [existingImages, images360, model3dUrl] = await Promise.all([
     filterExistingMedia(rawImages),
     filterExistingMedia(rawImages360),
     existingMediaUrl(rows[0].model_3d_url)
   ]);
+  // Une seule photo principale par pièce (comme dans l'admin et sur les cartes catalogue) : même si d'anciennes
+  // lignes supplémentaires subsistent dans part_images, la fiche produit n'affiche jamais de 2e photo / vignette.
+  const images = existingImages.slice(0, 1);
   res.json({ ...rows[0], model_3d_url: model3dUrl, images, images360 });
 }));
 
