@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Boxes, ClipboardList, Tags, Smartphone,
@@ -37,6 +38,12 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isDashboard = location.pathname === '/admin' || location.pathname === '/admin/';
+  const mainRef = useRef(null);
+
+  // Sur desktop, .admin-main possède son propre scroll indépendant de la sidebar : chaque onglet repart en haut.
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [location.pathname]);
 
   return (
     <div className="admin-shell admin-shell-sidebar-style">
@@ -74,7 +81,7 @@ export default function AdminLayout() {
           </a>
         </div>
       </aside>
-      <div className={`admin-main${isDashboard ? ' admin-dashboard-mode' : ''}`}>
+      <div ref={mainRef} className={`admin-main${isDashboard ? ' admin-dashboard-mode' : ''}`}>
         <header className="admin-topbar">
           <div><b>{isDashboard ? 'Tableau de bord' : 'Espace administration'}</b><span>{isDashboard ? 'Vue d’ensemble de votre boutique' : 'Gestion de DZFAST'}</span></div>
           <span className="admin-top-user">{admin?.email}</span>
