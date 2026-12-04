@@ -10,10 +10,10 @@ import { uploadDir } from './config/paths.js';
 import publicRoutes from './routes/public.js';
 import adminRoutes from './routes/admin.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
+import { ensureJwtSecrets } from './config/jwtKeys.js';
 
-if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-  throw new Error('JWT_SECRET doit être défini et contenir au moins 32 caractères dans backend/.env.');
-}
+// Génère et persiste automatiquement les clés JWT (8h) et refresh (7j) si .env n'en fournit pas.
+ensureJwtSecrets();
 
 const app = express();
 app.set('trust proxy', 1);
@@ -36,6 +36,7 @@ if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 app.use('/uploads', express.static(uploadDir, { maxAge: '7d', immutable: true }));
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, message: { message: 'Trop de tentatives. Réessayez dans 15 minutes.' } });
+const refreshLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false, message: { message: 'Trop de rafraîchissements de session. Réessayez plus tard.' } });
 const orderLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false, message: { message: 'Trop de commandes envoyées depuis cette adresse. Réessayez plus tard.' } });
 const trackLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: 'draft-7', legacyHeaders: false, message: { message: 'Trop de recherches de suivi. Réessayez plus tard.' } });
 
@@ -47,6 +48,7 @@ app.use('/api/public/orders/track', trackLimiter);
 app.use('/api/public/orders', orderLimiter);
 app.use('/api/public', publicRoutes);
 app.use('/api/admin/auth/login', loginLimiter);
+app.use('/api/admin/auth/refresh', refreshLimiter);
 app.use('/api/admin', adminRoutes);
 app.use(notFound);
 app.use(errorHandler);

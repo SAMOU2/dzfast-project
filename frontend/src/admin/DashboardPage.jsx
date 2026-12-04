@@ -107,15 +107,8 @@ export default function DashboardPage() {
     );
   }
 
-  if (!data) {
-    return (
-      <div className="dashboard-v2 dashboard-skeleton" aria-label="Préparation du tableau de bord">
-        <div className="dashboard-title-skeleton" />
-        <div className="dashboard-metric-grid">{[1, 2, 3, 4].map(item => <div className="dashboard-skeleton-card" key={item}><i /><b /><span /></div>)}</div>
-        <div className="dashboard-skeleton-body"><div /><div /></div>
-      </div>
-    );
-  }
+  // Le squelette initial est géré une seule fois par AdminContentSkeleton (évite tout double chargement).
+  if (!data) return null;
 
   return (
     <div className="dashboard-v2">

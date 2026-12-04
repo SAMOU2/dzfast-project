@@ -4,5 +4,6 @@ node_modules/
 dist/
 backend/uploads/*
 !backend/uploads/.gitkeep
+backend/.secrets/
 .DS_Store
 .env.production

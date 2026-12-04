@@ -21,7 +21,7 @@ npm install
 cp .env.example .env
 ```
 
-Modifiez `backend/.env` et renseignez au minimum : `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD`. Le mot de passe superadmin doit faire au moins 10 caractères. Changez impérativement les valeurs d'exemple avant le déploiement.
+Modifiez `backend/.env` et renseignez au minimum : `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD`. Le mot de passe superadmin doit faire au moins 10 caractères. `JWT_SECRET` est **facultatif** : s'il est absent, trop court ou laissé à la valeur d'exemple, l'API génère automatiquement des clés fortes dans `backend/.secrets/` (hors Git) et les réutilise aux redémarrages.
 
 Initialisez la base :
 
@@ -105,7 +105,7 @@ Les nouvelles commandes peuvent être notifiées via Telegram et/ou e-mail. Rens
 
 ### Administration (JWT Bearer)
 
-- `POST /api/admin/auth/login`, `GET /api/admin/auth/me`, `PATCH /api/admin/auth/password`
+- `POST /api/admin/auth/login`, `POST /api/admin/auth/refresh`, `POST /api/admin/auth/logout`, `GET /api/admin/auth/me`, `PATCH /api/admin/auth/password`
 - `GET /api/admin/dashboard`
 - CRUD `/api/admin/parts`, `/brands`, `/models`, `/categories`
 - `GET /api/admin/orders`, `GET /api/admin/orders/:id`, `PATCH /api/admin/orders/:id/status`
@@ -118,8 +118,9 @@ Les nouvelles commandes peuvent être notifiées via Telegram et/ou e-mail. Rens
 
 - Helmet, limitation des tentatives login (10/15 min), commandes (60/heure) et suivi (15/15 min).
 - Les mots de passe admin sont hachés avec bcrypt ; les mots de passe de création et de changement ont un minimum de 10 caractères.
-- Le JWT et les identifiants MySQL sont configurés via `.env` et ne doivent pas être commités.
-- Avant ouverture publique : définir un `JWT_SECRET` aléatoire fort, HTTPS, sauvegardes MySQL, règles de pare-feu, politique CORS restrictive, sauvegarde du dossier `backend/uploads` et revue de sécurité/déploiement.
+- Authentification admin : access token JWT signé valable **8 h** + refresh token valable **7 jours** avec rotation à usage unique. Les refresh tokens actifs sont enregistrés **hachés (SHA-256)** dans `backend/.secrets/refresh-tokens.json` (permissions `0600`) ; ils sont révoqués à la déconnexion, au changement de mot de passe et à la suppression d'un compte admin. Le frontend renouvelle automatiquement l'access token expiré puis rejoue la requête.
+- Les clés `backend/.secrets/jwt-secret.key` et `jwt-refresh-secret.key` (ou `JWT_SECRET` / `JWT_REFRESH_SECRET` définis manuellement) ne doivent pas être commitées. Sauvegarder `backend/.secrets/` en même temps que `backend/uploads/` pour conserver les sessions lors d'une réinstallation.
+- Avant ouverture publique : HTTPS, sauvegardes MySQL, règles de pare-feu, politique CORS restrictive, sauvegarde des dossiers `backend/uploads` et `backend/.secrets` et revue de sécurité/déploiement.
 - Les frais et la méthode de paiement ne sont pas prédéfinis au-delà des tarifs wilaya ; la maquette mentionne un placeholder pour le paiement. Le site affiche donc une confirmation téléphonique et n'invente pas de paiement en ligne.
 
 ## 9. Vérifications
@@ -138,11 +139,56 @@ npm run build
 
 Le projet livré n'a pas été relié à une vraie instance MySQL dans cet environnement. Après configuration de votre serveur MySQL, exécutez `npm run init-db`, puis vérifiez `/api/health` avant de tester une commande complète.
 
-## 10. Préparation pour Octenium Particulier (cPanel)
+## 10. Déploiement sur Octenium Particulier (cPanel)
 
-Consultez [`DEPLOIEMENT-OCTENIUM-PARTICULIER.md`](DEPLOIEMENT-OCTENIUM-PARTICULIER.md). Le script `npm run init-db` se connecte désormais à une base précréée, ce qui convient au modèle de permissions MySQL de cPanel. Pour un serveur local/VPS où l'utilisateur a le droit `CREATE DATABASE`, `DB_CREATE_IF_MISSING=true` conserve le mode de création automatique. Le lancement Passenger s'active avec `CPANEL_PASSENGER=1`.
+**Blocage à vérifier avant achat :** la fiche commerciale Octenium annonce Node.js, mais leur guide cPanel publié liste Node.js 6/8/9/10. DZFAST exige **Node.js 22 ou 24** et MySQL compatible : demandez une confirmation écrite de la version Node.js, de l'exécution persistante d'Express via Passenger et de la version MySQL avant de commander.
 
-**Blocage à vérifier avant achat :** la fiche commerciale Octenium annonce Node.js, mais leur guide cPanel actuellement publié liste Node.js 6/8/9/10. DZFAST demande Node.js 22 ou 24 ; exigez une confirmation écrite d'une version compatible et de l'exécution continue d'Express avant de commander.
+### Architecture
+- `https://votredomaine.dz` → fichiers statiques React (`frontend/dist`) déposés dans `public_html/`.
+- `https://api.votredomaine.dz` → API Express lancée via **Setup Node.js App** (Passenger).
+- Images envoyées depuis l'admin → `backend/uploads/`, servies sous `/uploads`.
+
+### 1. Base MySQL dans cPanel
+1. Dans **MySQL Databases**, créer une base (ex. `compte_dzfast`) et un utilisateur dédié (ex. `compte_dzadmin`).
+2. Associer l'utilisateur à la base avec les privilèges de création/modification des tables.
+3. Relever l'hôte MySQL exact fourni par le panneau (`localhost` ou autre) et laisser `DB_CREATE_IF_MISSING=false`.
+
+### 2. API dans « Setup Node.js App »
+1. Créer le sous-domaine `api.votredomaine.dz`, puis une application Node.js **22 ou 24** (startup file : `src/server.js`).
+2. Copier le contenu de `backend/` (sans `node_modules`) dans le dossier de l'application, puis cliquer **Run NPM Install**.
+3. Définir les variables d'environnement :
+
+```env
+NODE_ENV=production
+CPANEL_PASSENGER=1
+CLIENT_ORIGIN=https://votredomaine.dz,https://www.votredomaine.dz
+PUBLIC_SITE_URL=https://votredomaine.dz
+JWT_SECRET=
+JWT_EXPIRES_IN=8h
+DB_HOST=valeur_fournie_par_octenium
+DB_PORT=3306
+DB_NAME=compte_dzfast
+DB_USER=compte_dzadmin
+DB_PASSWORD=mot_de_passe_mysql
+DB_CONNECTION_LIMIT=5
+DB_CREATE_IF_MISSING=false
+SUPERADMIN_NAME=Super Admin
+SUPERADMIN_EMAIL=admin@votredomaine.dz
+SUPERADMIN_PASSWORD=un_mot_de_passe_unique_de_10_caracteres_ou_plus
+UPLOAD_DIR=uploads
+```
+
+4. Dans le terminal cPanel/SSH du dossier de l'application, exécuter une fois `npm run init-db`, puis redémarrer l'application. Le script crée les tables dans la base existante, insère les 58 wilayas (tarifs à 0 DZD à configurer), les marques/catégories de départ et le superadmin.
+
+### 3. Frontend statique
+1. En local dans `frontend/`, copier `.env.production.example` vers `.env.production` et définir `VITE_API_URL=https://api.votredomaine.dz/api` (URL publique, sans aucun secret).
+2. Exécuter `npm install && npm run build`.
+3. Envoyer **le contenu** de `frontend/dist/` dans `public_html/` (`public/.htaccess` est inclus pour rediriger les routes React vers `index.html`).
+
+### 4. Vérifications après publication
+- `https://api.votredomaine.dz/api/health` doit renvoyer `status: ok` et `database: connected`.
+- Tester connexion `/admin/login`, tarifs des 58 wilayas, création d'une pièce, commande test, décrémentation du stock, suivi (code + téléphone) et annulation (remise en stock).
+- Ne jamais publier `.env` ni `backend/.secrets/`. Sauvegarder régulièrement MySQL, `backend/uploads/` et `backend/.secrets/` (pour conserver les sessions admin 8 h / refresh 7 jours). Laisser Passenger gérer le processus (pas de PM2/Docker) avec un pool MySQL modeste (`DB_CONNECTION_LIMIT=5`).
 
 ## Médias produit : une photo et effet interactif gratuit
 
@@ -168,11 +214,21 @@ Aucune migration MySQL n’est nécessaire pour cette évolution : les colonnes 
 - Tableau de bord enrichi avec les demandes récentes et libellés de statuts lisibles; lien Administration retiré du pied de page public.
 - Accueil avec la section « Les plus vendus » basée sur `is_best_seller`.
 
-## Photo produit interactive gratuite
+## Marques et logos prédéfinis
 
-Une photo unique reçoit un effet de perspective 2.5D local, sans service payant. Une photo unique ne peut pas reconstruire une géométrie 3D réelle. Voir `PHOTO-INTERACTIVE-2.5D-GRATUIT.md`.
+Dans **Administration → Marques & catégories**, 23 marques disposent d'un logo vectoriel local (`frontend/public/brand-logos/*.svg`) : Apple, Samsung, Xiaomi, Oppo, Infinix, Itel, Tecno, Huawei, Honor, Realme, Vivo, Nokia, OnePlus, Redmi, Poco, ZTE, Motorola, Google Pixel, Nothing, TCL, Condor, Iris et Sony.
 
-## Menu sombre et navigation skeleton
+- Cliquer sur une marque prédéfinie remplit son nom et sélectionne son logo (`logo_url = "preset:<slug>"`).
+- Saisir un nom connu (ex. `huawei`, `One Plus`, `Google Pixel`) sélectionne automatiquement le logo correspondant.
+- Toute autre marque peut être ajoutée librement, avec import facultatif d'un logo JPG/PNG/WebP (≤ 2 Mo, redimensionné en WebP avec transparence conservée) ; sans logo, une initiale est affichée.
+- Les marques déjà en base sans `logo_url` affichent automatiquement leur logo prédéfini dès que leur nom correspond : aucune migration SQL n'est nécessaire.
+- Sur la boutique, « Acheter par marque » présente des cartes vitrine avec le logo de chaque marque, et la page `/marque/:id` affiche le logo dans son en-tête.
 
-Cette version ajoute un menu latéral d'administration sombre organisé par sections et un menu public à accents sombres. Lors d'un changement de route, un écran skeleton animé inspiré des interfaces vidéo modernes apparaît sans texte visible « Chargement ». Le contenu des pages d'administration n'est pas restructuré.
-Voir `MENU-LOADER-YOUTUBE-STYLE.md`.
+## Menu sombre et chargement squelette cohérent
+
+L'administration utilise un menu latéral sombre organisé par sections, et la boutique un en-tête à accents sombres. Au clic sur un onglet admin (ou au rafraîchissement F5), le vrai menu et la vraie barre supérieure restent fixes : seule la zone `.admin-content` affiche dès la première frame un squelette adapté à la page cible (tableau et filtres pour Pièces/Commandes, étapes et 2 panneaux pour Détail commande, tarifs wilayas pour Réglages, grille sombre pour Tableau de bord, etc.).
+
+- Le contenu réel reste monté mais masqué pendant ses appels API : aucun flash de page vide ni double squelette.
+- Le squelette disparaît dès que les requêtes sont terminées (60 ms de calme), avec un plancher anti-clignotement de 220 ms et sans attente artificielle supplémentaire.
+- Retour en haut de page à chaque changement d'onglet ; re-cliquer sur l'onglet actif ne relance aucun chargement ; aucun squelette sur `/admin/login`.
+- En développement, si `npm run dev:web` tournait déjà avant une mise à jour du chargeur, l'arrêter (`Ctrl+C`) puis le relancer pour vider le cache mémoire de Vite.

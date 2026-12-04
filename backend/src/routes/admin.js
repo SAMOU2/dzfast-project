@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import multer from 'multer';
@@ -9,6 +10,8 @@ import { requireAuth, requireSuperadmin } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../utils/httpError.js';
 import { uploadDir } from '../config/paths.js';
+import { getAccessTokenSecret, ACCESS_TOKEN_TTL, REFRESH_TOKEN_TTL_SECONDS } from '../config/jwtKeys.js';
+import { issueRefreshToken, consumeRefreshToken, revokeRefreshToken, revokeAllForAdmin } from '../utils/refreshTokens.js';
 
 const router = Router();
 await fs.mkdir(uploadDir, { recursive: true });
@@ -30,6 +33,17 @@ const upload = multer({
   }
 });
 const uploadPartMedia = upload.fields([{ name: 'images', maxCount: 1 }]);
+// Instance dédiée aux logos de marques personnalisées (n'altère pas le filtre des photos de pièces).
+const logoUpload = multer({
+  storage,
+  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (file.fieldname !== 'logo' || !['image/jpeg','image/png','image/webp'].includes(file.mimetype)) {
+      return cb(new HttpError(400, 'Le logo doit être une image JPG, PNG ou WebP de 2 Mo maximum.'));
+    }
+    cb(null, true);
+  }
+});
 function uploadedFiles(req) {
   return Object.values(req.files || {}).flat();
 }
@@ -66,15 +80,63 @@ function parsePagination(query) {
   return { page, limit, offset: (page - 1) * limit };
 }
 
+function ttlToSeconds(ttl) {
+  if (typeof ttl === 'number' && Number.isFinite(ttl)) return ttl;
+  const match = /^(\d+)\s*([smhd])?$/i.exec(String(ttl || '').trim());
+  if (!match) return 8 * 3600;
+  const amount = Number(match[1]);
+  const unit = (match[2] || 's').toLowerCase();
+  return amount * ({ s: 1, m: 60, h: 3600, d: 86400 }[unit] || 1);
+}
+
+function signAccessToken(admin) {
+  return jwt.sign(
+    { sub: String(admin.id), id: Number(admin.id), name: admin.name, email: admin.email, role: admin.role, type: 'access', jti: crypto.randomUUID() },
+    getAccessTokenSecret(),
+    { expiresIn: ACCESS_TOKEN_TTL }
+  );
+}
+
+async function buildSession(admin) {
+  const publicAdmin = { id: Number(admin.id), name: admin.name, email: admin.email, role: admin.role };
+  const token = signAccessToken(publicAdmin);
+  const { refreshToken, expiresAt } = await issueRefreshToken(publicAdmin);
+  return {
+    token,
+    refresh_token: refreshToken,
+    token_type: 'Bearer',
+    expires_in: ttlToSeconds(ACCESS_TOKEN_TTL),
+    refresh_expires_at: new Date(expiresAt).toISOString(),
+    admin: publicAdmin
+  };
+}
+
 router.post('/auth/login', asyncHandler(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   if (!email || !password) throw new HttpError(400, 'E-mail et mot de passe obligatoires.');
   const [rows] = await pool.execute('SELECT id,name,email,password_hash,role FROM admins WHERE email = ? LIMIT 1', [email]);
   if (!rows.length || !(await bcrypt.compare(password, rows[0].password_hash))) throw new HttpError(401, 'Identifiants incorrects.');
-  const admin = rows[0];
-  const token = jwt.sign({ id: admin.id, name: admin.name, email: admin.email, role: admin.role }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '8h' });
-  res.json({ token, admin: { id: admin.id, name: admin.name, email: admin.email, role: admin.role } });
+  res.json(await buildSession(rows[0]));
+}));
+
+// Renouvelle l'access token (8h) à partir d'un refresh token valide 1 semaine, avec rotation à usage unique.
+router.post('/auth/refresh', asyncHandler(async (req, res) => {
+  const rawRefreshToken = String(req.body.refresh_token || '').trim();
+  if (!rawRefreshToken) throw new HttpError(400, 'Jeton de rafraîchissement manquant.');
+  const { adminId } = await consumeRefreshToken(rawRefreshToken, { rotate: true });
+  const [rows] = await pool.execute('SELECT id,name,email,role FROM admins WHERE id = ? LIMIT 1', [adminId]);
+  if (!rows.length) {
+    await revokeAllForAdmin(adminId);
+    throw new HttpError(401, 'Compte administrateur introuvable ou désactivé.');
+  }
+  res.json(await buildSession(rows[0]));
+}));
+
+// Révoque le refresh token dans le fichier serveur (accessible même si l'access token 8h vient d'expirer).
+router.post('/auth/logout', asyncHandler(async (req, res) => {
+  await revokeRefreshToken(String(req.body.refresh_token || '').trim());
+  res.json({ message: 'Déconnexion effectuée.' });
 }));
 
 router.use(requireAuth);
@@ -84,10 +146,13 @@ router.patch('/auth/password', asyncHandler(async (req, res) => {
   const current = String(req.body.current_password || '');
   const next = String(req.body.new_password || '');
   if (next.length < 10) throw new HttpError(400, 'Le nouveau mot de passe doit contenir au moins 10 caractères.');
-  const [rows] = await pool.execute('SELECT password_hash FROM admins WHERE id = ?', [req.admin.id]);
+  const [rows] = await pool.execute('SELECT id,name,email,password_hash,role FROM admins WHERE id = ?', [req.admin.id]);
   if (!rows.length || !(await bcrypt.compare(current, rows[0].password_hash))) throw new HttpError(400, 'Mot de passe actuel incorrect.');
   await pool.execute('UPDATE admins SET password_hash = ? WHERE id = ?', [await bcrypt.hash(next, 12), req.admin.id]);
-  res.json({ message: 'Mot de passe modifié.' });
+  // Invalide toutes les sessions de rafraîchissement (autres appareils compris) et réémet une session fraîche.
+  await revokeAllForAdmin(req.admin.id);
+  const session = await buildSession(rows[0]);
+  res.json({ message: 'Mot de passe modifié.', ...session });
 }));
 
 router.get('/dashboard', asyncHandler(async (_req, res) => {
@@ -364,19 +429,56 @@ router.get('/brands', asyncHandler(async (_req, res) => {
   const [rows] = await pool.query('SELECT b.*, (SELECT COUNT(*) FROM phone_models m WHERE m.brand_id=b.id) AS models_count FROM brands b ORDER BY name');
   res.json(rows);
 }));
-router.post('/brands', asyncHandler(async (req, res) => {
-  const name = String(req.body.name || '').trim(); if (!name) throw new HttpError(400, 'Nom de marque obligatoire.');
-  const [result] = await pool.execute('INSERT INTO brands (name,slug,logo_url) VALUES (?,?,?)', [name,slugify(name),req.body.logo_url || null]);
-  res.status(201).json({ id: result.insertId, message: 'Marque ajoutée.' });
+function sanitizeBrandLogoValue(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null; // null = détection automatique par nom de marque (ou monogramme).
+  if (/^preset:[a-z0-9-]{1,60}$/.test(raw)) return raw.slice(0, 500);
+  if (/^\/uploads\/[a-zA-Z0-9._-]{1,200}$/.test(raw)) return raw;
+  if (/^https:\/\/[^\s<>"']{1,480}$/i.test(raw)) return raw;
+  throw new HttpError(400, 'Référence de logo invalide.');
+}
+
+function resolveBrandLogo(req, currentLogoUrl = null) {
+  if (req.file) return imageUrl(req.file);
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'logo_url')) {
+    return sanitizeBrandLogoValue(req.body.logo_url);
+  }
+  return currentLogoUrl || null;
+}
+
+router.post('/brands', logoUpload.single('logo'), asyncHandler(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  try {
+    if (!name) throw new HttpError(400, 'Nom de marque obligatoire.');
+    const logoUrl = resolveBrandLogo(req, null);
+    const [result] = await pool.execute('INSERT INTO brands (name,slug,logo_url) VALUES (?,?,?)', [name,slugify(name),logoUrl]);
+    res.status(201).json({ id: result.insertId, logo_url: logoUrl, message: 'Marque ajoutée.' });
+  } catch (error) {
+    await removeLocalFiles([imageUrl(req.file)]);
+    throw error;
+  }
 }));
-router.put('/brands/:id', asyncHandler(async (req, res) => {
-  const name = String(req.body.name || '').trim(); if (!name) throw new HttpError(400, 'Nom de marque obligatoire.');
-  await pool.execute('UPDATE brands SET name=?,slug=?,logo_url=? WHERE id=?', [name,slugify(name),req.body.logo_url || null,req.params.id]);
-  res.json({ message: 'Marque modifiée.' });
+router.put('/brands/:id', logoUpload.single('logo'), asyncHandler(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  try {
+    if (!name) throw new HttpError(400, 'Nom de marque obligatoire.');
+    const [existing] = await pool.execute('SELECT id,logo_url FROM brands WHERE id=?', [req.params.id]);
+    if (!existing.length) throw new HttpError(404, 'Marque introuvable.');
+    const oldLogoUrl = existing[0].logo_url;
+    const nextLogoUrl = resolveBrandLogo(req, oldLogoUrl);
+    await pool.execute('UPDATE brands SET name=?,slug=?,logo_url=? WHERE id=?', [name,slugify(name),nextLogoUrl,req.params.id]);
+    if (oldLogoUrl && oldLogoUrl !== nextLogoUrl) await removeLocalFiles([oldLogoUrl]);
+    res.json({ message: 'Marque modifiée.', logo_url: nextLogoUrl });
+  } catch (error) {
+    await removeLocalFiles([imageUrl(req.file)]);
+    throw error;
+  }
 }));
 router.delete('/brands/:id', asyncHandler(async (req, res) => {
+  const [existing] = await pool.execute('SELECT logo_url FROM brands WHERE id=?', [req.params.id]);
   try { const [r] = await pool.execute('DELETE FROM brands WHERE id=?', [req.params.id]); if (!r.affectedRows) throw new HttpError(404,'Marque introuvable.'); }
   catch (e) { if (e.code === 'ER_ROW_IS_REFERENCED_2') throw new HttpError(409,'Cette marque est utilisée par des modèles ou des pièces.'); throw e; }
+  if (existing.length) await removeLocalFiles([existing[0].logo_url]);
   res.json({ message: 'Marque supprimée.' });
 }));
 
@@ -519,7 +621,9 @@ router.delete('/admins/:id', requireSuperadmin, asyncHandler(async (req,res)=>{
   if(Number(req.params.id)===Number(req.admin.id)) throw new HttpError(400,'Vous ne pouvez pas supprimer votre propre compte.');
   const [target]=await pool.execute('SELECT role FROM admins WHERE id=?',[req.params.id]); if(!target.length) throw new HttpError(404,'Compte introuvable.');
   if(target[0].role==='superadmin') throw new HttpError(403,'Le compte superadmin principal ne peut pas être supprimé ici.');
-  await pool.execute('DELETE FROM admins WHERE id=?',[req.params.id]); res.json({message:'Compte supprimé.'});
+  await pool.execute('DELETE FROM admins WHERE id=?',[req.params.id]);
+  await revokeAllForAdmin(Number(req.params.id));
+  res.json({message:'Compte supprimé.'});
 }));
 
 export default router;

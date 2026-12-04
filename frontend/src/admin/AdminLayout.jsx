@@ -4,6 +4,7 @@ import {
   MessageSquare, Settings, LogOut, Store
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import AdminContentSkeleton from '../components/AdminContentSkeleton';
 
 const groups = [
   {
@@ -78,7 +79,11 @@ export default function AdminLayout() {
           <div><b>{isDashboard ? 'Tableau de bord' : 'Espace administration'}</b><span>{isDashboard ? 'Vue d’ensemble de votre boutique' : 'Gestion de DZFAST'}</span></div>
           <span className="admin-top-user">{admin?.email}</span>
         </header>
-        <main className="admin-content"><Outlet /></main>
+        <main className="admin-content admin-content-stage">
+          <AdminContentSkeleton>
+            <Outlet />
+          </AdminContentSkeleton>
+        </main>
       </div>
     </div>
   );

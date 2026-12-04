@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Edit3, Images, Plus, Search, Trash2, UploadCloud, X, Box } from 'lucide-react';
 import { api, apiError, imageSrc, money } from '../api';
@@ -28,13 +28,19 @@ export default function PartsPage() {
   const load = () => api.get('/admin/parts', { params: { ...filters, page, limit: 15 } })
     .then(response => setData(response.data)).catch(error => setError(apiError(error)));
 
+  const initialListLoaded = useRef(false);
   useEffect(() => {
-    load();
     api.get('/admin/brands').then(response => setBrands(response.data)).catch(() => {});
     api.get('/admin/categories').then(response => setCategories(response.data)).catch(() => {});
     api.get('/admin/models').then(response => setModels(response.data)).catch(() => {});
   }, []);
   useEffect(() => {
+    // Premier affichage : chargement immédiat unique (pas de second rechargement 250 ms plus tard).
+    if (!initialListLoaded.current) {
+      initialListLoaded.current = true;
+      load();
+      return undefined;
+    }
     const timer = setTimeout(load, 250);
     return () => clearTimeout(timer);
   }, [filters, page]);
