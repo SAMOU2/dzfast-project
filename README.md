@@ -72,7 +72,7 @@ cd backend
 npm run seed:demo
 ```
 
-Il copie 25 visuels WebP studio dans `backend/uploads/` et remplit MySQL : 8 marques avec logos, 27 modèles, 9 catégories avec icônes, 36 pièces réalistes (2 photos chacune, descriptions atelier, stocks en stock / faible / rupture), 18 commandes sur les 7 derniers jours, 5 demandes de pièces, une bannière d'accueil active et les frais de livraison des 58 wilayas encore à 0. **Il est non destructif et idempotent** : rien n'est vidé, le compte admin n'est jamais touché et il peut être relancé sans doublon.
+Il copie 25 visuels WebP studio détourés (transparence alpha) dans `backend/uploads/` et remplit MySQL : 8 marques avec logos, 27 modèles, 9 catégories avec icônes, 36 pièces réalistes (2 photos chacune, descriptions atelier, stocks en stock / faible / rupture), 18 commandes sur les 7 derniers jours, 5 demandes de pièces, une bannière d'accueil active et les frais de livraison des 58 wilayas encore à 0. **Il est non destructif et idempotent** : rien n'est vidé, le compte admin n'est jamais touché et il peut être relancé sans doublon.
 
 ## 5. Fonctionnement principal
 
@@ -291,7 +291,7 @@ npm run seed:demo
 
 Conçu pour visualiser le **vrai design** de chaque écran client et admin avec de **vraies lignes MySQL** et de **vrais fichiers sur disque** (aucune donnée fictive codée en dur dans React) :
 
-- **Visuels locaux versionnés** (`backend/src/config/demo-assets/`, 25 fichiers WebP, ~0,55 Mo) : 10 photos studio de pièces détachées + 10 vues macro détail + 4 variantes d’angle d’écrans (800×800) + 1 bannière panoramique (1600×320). Le script les copie **à plat** dans `backend/uploads/` (compatible avec `localMedia.js`).
+- **Visuels locaux versionnés** (`backend/src/config/demo-assets/`, 25 fichiers WebP, ~0,93 Mo) : 10 photos studio de pièces détachées + 10 vues rapprochées + 4 variantes d’angle d’écrans (800×800). Les 24 visuels produits sont **pré-détourés avec canal alpha** et la pièce entière reste à ≥ 40 px des bords : `Photo3DRotator` utilise directement la silhouette alpha (aucun flood-fill bloqué par une pièce touchant le cadre, aucune tranche coupée ni reste de fond en rotation 3D) + 1 bannière panoramique (1600×320). Le script les copie **à plat** dans `backend/uploads/` (compatible avec `localMedia.js`).
 - **Catalogue** : 8 marques disposant toutes d'un logo SVG natif (Apple, Samsung, Xiaomi, Redmi, Poco, Oppo, Infinix, Tecno), 27 modèles (dont 6 Apple et 6 Samsung), 9 catégories avec icônes `preset:*` et **36 pièces** (prix DZD réalistes, descriptions techniques complètes, **2 photos par fiche** → flèches + vignettes + rotation 3D automatique).
 - **Nouveautés & meilleures ventes** : dates `created_at` étalées (16 récentes < 30 jours + 1 pièce plus ancienne épinglée `is_new = 1`, soit 17 nouveautés / 2 pages sur 36 pièces / 3 pages catalogue) ; meilleures ventes calculées **uniquement à partir des vraies quantités vendues hors commandes annulées** (`is_best_seller = 0` partout).
 - **Stocks variés** : pièces en stock, **6 en stock faible** (`≤ LOW_STOCK_THRESHOLD`) et **4 en rupture** (`0`) pour voir badges, boutons désactivés et filtres admin `healthy / low / out`.
