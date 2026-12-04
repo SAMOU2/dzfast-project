@@ -194,14 +194,14 @@ UPLOAD_DIR=uploads
 
 Le formulaire Administration → Pièces ne demande qu’une seule photo : JPG, PNG ou WebP (5 Mo maximum). La transparence d’un PNG détouré est conservée lors de l’optimisation WebP (`alpha: true`). Le backend enregistre l’image dans `backend/uploads` et sa référence dans `part_images`, sans changement de schéma MySQL.
 
-Sur la fiche client (`/piece/:id`), l’onglet **« Rotation 3D » s’ouvre par défaut** dès qu’une photo existe (`Photo3DRotator.jsx` + `utils/photo3d.js`), entièrement en local dans le navigateur, sans bibliothèque 3D, sans clé API et sans service payant :
+Sur la fiche client (`/piece/:id`), **la rotation 3D s’affiche directement, sans onglets ni boutons superposés**, dès qu’une photo existe (`Photo3DRotator.jsx` + `utils/photo3d.js`), entièrement en local dans le navigateur, sans bibliothèque 3D, sans clé API et sans service payant :
 
 - **Préparation automatique de la silhouette** : si le PNG/WebP a déjà de la transparence, elle est utilisée directement ; sinon, sur un fond clair uniforme (fond blanc studio), un flood-fill depuis les bords détoure uniquement le fond extérieur (les zones blanches internes à la pièce sont préservées), puis l’image est recadrée sur la pièce. Des garde-fous évitent tout détourage sur fond sombre/coloré ou image vide.
 - **Volume 3D extrudé GPU** (`preserve-3d`, 14 tranches détourées / 10 en repli) : face avant couleur, tranche assombrie, face arrière, reflet spéculaire et ombre au sol dynamique.
-- **Interactions** : rotation automatique à 360° dès l’affichage (reprise 1,8 s après manipulation), glisser souris/doigt avec inertie, zoom molette ou boutons ±, pause/reprise auto, réinitialisation, navigation clavier (flèches, `+`/`-`, espace, `Échap`). Sur mobile, le geste vertical reste réservé au défilement de la page (`touch-action: pan-y`).
+- **Interactions à la main** : rotation automatique à 360° dès l’affichage (reprise 1,8 s après manipulation), **glisser main/souris/doigt avec inertie** sur toute la surface, zoom à la molette / pincement pavé tactile. Aucun bouton ni badge ne recouvre la pièce ; la discrète indication « Glissez à la main pour tourner » disparaît dès le premier glissement. Raccourcis clavier facultatifs : flèches (tourner), `+`/`-` (zoom), `Espace` (pause/reprise auto), `Échap` (réinitialiser). Sur mobile, le geste vertical reste réservé au défilement de la page (`touch-action: pan-y`).
 - **Performance & accessibilité** : animation hors React (`requestAnimationFrame` → `transform` GPU), pause hors écran ou onglet masqué, cache mémoire limité à 8 pièces, `prefers-reduced-motion` respecté (auto-rotation coupée par défaut), FR/AR.
 - **Repli sûr** : si la lecture canvas est bloquée (CORS non configuré pour l’origine du site) ou indisponible, la photo d’origine tourne quand même en volume 3D carte, sans erreur.
-- **Autres onglets** : « Photo » (perspective 2.5D + zoom) reste disponible, ainsi que les vignettes/flèches si plusieurs photos existent. Les anciens modèles `.glb` (« Modèle 3D », prioritaire quand présent) et séquences 360° restent lisibles.
+- **Compatibilité** : flèches et vignettes disponibles si plusieurs photos existent. Aucun onglet n’est affiché pour les photos classiques ; le sélecteur de vues n’apparaît que pour d’anciennes fiches possédant un modèle `.glb` (prioritaire) ou une séquence 360° historique.
 
 **Limite technique honnête :** à partir d’une seule photo plane, le volume 3D est une extrusion simulée — la face arrière affichée est un miroir assombri de la photo, pas la vraie géométrie ni les détails invisibles du dos de la pièce (qui nécessiteraient un vrai modèle 3D/GLB ou plusieurs photos).
 
@@ -217,6 +217,7 @@ Sur la fiche client (`/piece/:id`), l’onglet **« Rotation 3D » s’ouvre par
 - Images optimisées dans le navigateur avant transfert (WebP/réduction dimensions) et limite de volume totale des photos côté API.
 - Route HTML dédiée aux aperçus sociaux: `/api/public/share/parts/:id`. Définir `PUBLIC_SITE_URL` côté backend et `VITE_API_URL` en production.
 - Tableau de bord enrichi avec les demandes récentes et libellés de statuts lisibles; lien Administration retiré du pied de page public.
+- Graphique « Montants commandés » (7 jours) : vraies valeurs en DZD sur l’axe (graduations entières adaptées, jamais « 0k »), montant exact affiché au-dessus de chaque jour avec vente, infobulle date + DZD + nombre de commandes, et dates MySQL `DATE_FORMAT(..., '%Y-%m-%d')` sans décalage d’un jour en UTC+1.
 - Accueil avec la section « Les plus vendus » basée sur `is_best_seller`.
 
 ## Marques et logos prédéfinis

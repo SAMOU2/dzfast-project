@@ -176,11 +176,14 @@ export default function ProductMediaViewer({ part }) {
 
   if (!tabs.length) return <div className="detail-gallery"><div className="detail-placeholder">DZFAST</div></div>;
 
+  // Pour une photo classique importée depuis l'admin : directement la vue 3D à la main, sans onglets ni boutons.
+  const showTabs = tabs.length > 1 && (frames.length > 0 || hasLegacy3d);
+
   const selectedPhoto = gallery[Math.min(photoIndex, gallery.length - 1)];
   const photoTransform = `perspective(1200px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(${tilt.scale})`;
 
   return <section className="product-media" aria-label={isArabic ? `وسائط ${part.name}` : `Médias de ${part.name}`}>
-    {tabs.length > 1 && <div className="media-tabs" role="tablist" aria-label={isArabic ? 'طريقة العرض' : 'Mode de visualisation'}>
+    {showTabs && <div className="media-tabs" role="tablist" aria-label={isArabic ? 'طريقة العرض' : 'Mode de visualisation'}>
       {tabs.map(tab => {
         const Icon = tab.icon;
         return <button key={tab.id} type="button" role="tab" aria-selected={mode === tab.id} className={mode === tab.id ? 'media-tab active' : 'media-tab'} onClick={() => { setMode(tab.id); setModelReady(false); setModelError(false); }}><Icon size={15}/> {tab.label}</button>;

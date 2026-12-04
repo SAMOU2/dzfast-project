@@ -5,6 +5,7 @@ import {
   CircleAlert, Clock3, Eye, Flame, MessageSquareText, Package, ShoppingCart, Wallet
 } from 'lucide-react';
 import { api, apiError, imageSrc, money } from '../api';
+import { buildSalesDays, formatCompactDzd, niceAxisScale } from '../utils/salesChart';
 
 const orderStatus = {
   nouvelle: 'En attente',
@@ -18,51 +19,49 @@ const number = value => new Intl.NumberFormat('fr-DZ').format(Number(value || 0)
 const dateLabel = value => value ? new Date(value).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '—';
 const dateTimeLabel = value => value ? new Date(value).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 
-function buildSevenDays(rows = []) {
-  const byDay = new Map(rows.map(row => [String(row.day).slice(0, 10), Number(row.revenue || 0)]));
-  const days = [];
-  for (let offset = 6; offset >= 0; offset -= 1) {
-    const date = new Date();
-    date.setHours(12, 0, 0, 0);
-    date.setDate(date.getDate() - offset);
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    days.push({ key, label: date.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''), value: byDay.get(key) || 0 });
-  }
-  return days;
-}
-
 function SalesChart({ rows }) {
-  const max = Math.max(1, ...rows.map(row => row.value));
+  const maxValue = Math.max(0, ...rows.map(row => row.value));
+  const { axisMax, ticks } = niceAxisScale(maxValue);
   const points = rows.map((row, index) => {
-    const x = 36 + index * 105;
-    const y = 178 - (row.value / max) * 132;
+    const x = 42 + index * 99;
+    const y = axisMax > 0 ? 178 - (row.value / axisMax) * 132 : 178;
     return { ...row, x, y };
   });
   const polyline = points.map(point => `${point.x},${point.y}`).join(' ');
   const area = points.length ? `M ${points[0].x},178 L ${points.map(point => `${point.x},${point.y}`).join(' L ')} L ${points[points.length - 1].x},178 Z` : '';
+  const gridY = [46, 79, 112, 145, 178];
 
   return (
     <div className="dashboard-chart-wrap">
       <div className="dashboard-chart-axis" aria-hidden="true">
-        {[100, 75, 50, 25, 0].map(value => <span key={value}>{value === 0 ? '0' : `${Math.round((max * value / 100) / 1000)}k`}</span>)}
+        {ticks.map((tick, index) => (
+          <span key={gridY[index]} title={money(tick)}>
+            {index === 4 ? '0' : axisMax > 0 ? formatCompactDzd(tick) : ''}
+          </span>
+        ))}
       </div>
-      <svg className="dashboard-sales-chart" viewBox="0 0 680 218" role="img" aria-label="Chiffre d'affaires des sept derniers jours">
+      <svg className="dashboard-sales-chart" viewBox="0 0 680 218" role="img" aria-label="Montants commandés en DZD sur les sept derniers jours">
         <defs>
           <linearGradient id="salesAreaFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#1688ff" stopOpacity=".34" />
             <stop offset="100%" stopColor="#1688ff" stopOpacity=".015" />
           </linearGradient>
         </defs>
-        {[46, 79, 112, 145, 178].map(y => <line key={y} x1="36" x2="666" y1={y} y2={y} className="dashboard-chart-gridline" />)}
-        {points.length > 1 && <path d={area} fill="url(#salesAreaFill)" />}
-        {points.length > 1 && points.some(point => point.value > 0) && <polyline points={polyline} className="dashboard-chart-line" />}
+        {gridY.map(y => <line key={y} x1="42" x2="636" y1={y} y2={y} className="dashboard-chart-gridline" />)}
+        {points.length > 1 && maxValue > 0 && <path d={area} fill="url(#salesAreaFill)" />}
+        {points.length > 1 && maxValue > 0 && <polyline points={polyline} className="dashboard-chart-line" />}
         {points.map(point => (
-          <g key={point.key}>
-            <circle cx={point.x} cy={point.y} r="4.5" className="dashboard-chart-point" />
-            <text x={point.x} y="205" textAnchor="middle" className="dashboard-chart-label">{point.label}</text>
+          <g key={point.key} className="dashboard-chart-day">
+            <title>{`${point.fullLabel} : ${money(point.value)} · ${number(point.ordersCount)} commande(s)`}</title>
+            <circle cx={point.x} cy={point.y} r="16" fill="transparent" />
+            <circle cx={point.x} cy={point.y} r={point.value > 0 ? 5.5 : 4.5} className={`dashboard-chart-point${point.value > 0 ? ' has-value' : ''}`} />
+            {point.value > 0 && (
+              <text x={point.x} y={Math.max(16, point.y - 13)} textAnchor="middle" className="dashboard-chart-value">{money(point.value)}</text>
+            )}
+            <text x={point.x} y="205" textAnchor="middle" className={`dashboard-chart-label${point.isToday ? ' is-today' : ''}`}>{point.label}</text>
           </g>
         ))}
-        {points.every(point => point.value === 0) && <text x="340" y="110" textAnchor="middle" className="dashboard-chart-empty">Aucune vente enregistrée sur ces 7 jours</text>}
+        {maxValue === 0 && <text x="340" y="110" textAnchor="middle" className="dashboard-chart-empty">Aucune vente enregistrée sur ces 7 jours</text>}
       </svg>
     </div>
   );
@@ -94,8 +93,9 @@ export default function DashboardPage() {
     return () => { active = false; };
   }, [retry]);
 
-  const salesDays = useMemo(() => buildSevenDays(data?.sales_last_7_days || []), [data?.sales_last_7_days]);
+  const salesDays = useMemo(() => buildSalesDays(data?.sales_last_7_days || []), [data?.sales_last_7_days]);
   const totalSales7d = salesDays.reduce((sum, day) => sum + day.value, 0);
+  const totalOrders7d = salesDays.reduce((sum, day) => sum + day.ordersCount, 0);
 
   if (error) {
     return (
@@ -135,7 +135,7 @@ export default function DashboardPage() {
             <span className="dashboard-period-chip">7 jours</span>
           </div>
           <SalesChart rows={salesDays} />
-          <div className="dashboard-chart-footer"><span>Total sur 7 jours</span><strong>{money(totalSales7d)}</strong></div>
+          <div className="dashboard-chart-footer"><span>Total sur 7 jours · {number(totalOrders7d)} commande(s)</span><strong>{money(totalSales7d)}</strong></div>
         </article>
 
         <div className="dashboard-right-stack">
