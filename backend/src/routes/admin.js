@@ -550,14 +550,25 @@ router.delete('/models/:id', asyncHandler(async (req, res) => {
 router.get('/categories', asyncHandler(async (_req, res) => {
   const [rows] = await pool.query('SELECT c.*, (SELECT COUNT(*) FROM parts p WHERE p.category_id=c.id) AS parts_count FROM categories c ORDER BY name'); res.json(rows);
 }));
+function sanitizeCategoryIconValue(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null; // null = détection automatique par nom de catégorie.
+  if (/^preset:[a-z0-9-]{1,60}$/.test(raw)) return raw;
+  if (/^\/uploads\/[a-zA-Z0-9._-]{1,200}$/.test(raw)) return raw;
+  if (/^https:\/\/[^\s<>"']{1,480}$/i.test(raw)) return raw;
+  throw new HttpError(400, 'Référence d’icône de catégorie invalide.');
+}
+
 router.post('/categories', asyncHandler(async (req, res) => {
   const name = String(req.body.name || '').trim(); if(!name) throw new HttpError(400,'Nom de catégorie obligatoire.');
-  const [r] = await pool.execute('INSERT INTO categories (name,slug,icon_url) VALUES (?,?,?)',[name,slugify(name),req.body.icon_url || null]);
-  res.status(201).json({ id:r.insertId,message:'Catégorie ajoutée.' });
+  const iconUrl = sanitizeCategoryIconValue(req.body.icon_url);
+  const [r] = await pool.execute('INSERT INTO categories (name,slug,icon_url) VALUES (?,?,?)',[name,slugify(name),iconUrl]);
+  res.status(201).json({ id:r.insertId, icon_url: iconUrl, message:'Catégorie ajoutée.' });
 }));
 router.put('/categories/:id', asyncHandler(async (req, res) => {
   const name = String(req.body.name || '').trim(); if(!name) throw new HttpError(400,'Nom de catégorie obligatoire.');
-  await pool.execute('UPDATE categories SET name=?,slug=?,icon_url=? WHERE id=?',[name,slugify(name),req.body.icon_url || null,req.params.id]); res.json({message:'Catégorie modifiée.'});
+  const iconUrl = sanitizeCategoryIconValue(req.body.icon_url);
+  await pool.execute('UPDATE categories SET name=?,slug=?,icon_url=? WHERE id=?',[name,slugify(name),iconUrl,req.params.id]); res.json({message:'Catégorie modifiée.', icon_url: iconUrl});
 }));
 router.delete('/categories/:id', asyncHandler(async (req, res) => {
   try { const [r] = await pool.execute('DELETE FROM categories WHERE id=?',[req.params.id]); if(!r.affectedRows) throw new HttpError(404,'Catégorie introuvable.'); }
