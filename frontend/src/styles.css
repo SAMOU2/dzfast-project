@@ -622,3 +622,17 @@ html[dir="rtl"] .footer-links{direction:rtl}
 .dashboard-low-stock-row>b.is-low{background:rgba(245,158,11,.16);color:#fcd34d}
 .dashboard-low-stock-row>b.is-out{background:#641f29;color:#ffccd1}
 @media(max-width:520px){.dashboard-stock-summary{grid-template-columns:1fr}}
+
+/* Catalogue : fil d'Ariane cliquable, filtres synchronisés et réinitialisables */
+.breadcrumbs a{color:#555b70;font-weight:600;transition:color .15s ease}
+.breadcrumbs a:hover,.breadcrumbs a:focus-visible{color:var(--red);text-decoration:underline}
+.catalog-toolbar{flex-wrap:wrap}
+.catalog-search{min-width:min(100%,240px)}
+.filter-control{flex-wrap:wrap}
+.catalog-reset-btn{display:inline-flex;align-items:center;gap:5px;height:42px;padding:0 12px;border:1px solid #f0c4ca;border-radius:9px;background:#fff5f6;color:var(--red);font-size:12px;font-weight:800;white-space:nowrap;transition:.15s}
+.catalog-reset-btn:hover{background:#fbecef;border-color:#e3a3ab}
+.catalog-active-filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:-8px 0 20px;font-size:11px;font-weight:700;color:#62677b}
+.catalog-filter-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid #e2e4ec;border-radius:999px;background:#f7f8fb;color:var(--navy);font-size:11px;font-weight:700;transition:.15s}
+.catalog-filter-chip:hover{border-color:#e3a3ab;background:#fff5f6;color:var(--red)}
+.empty-state .btn{margin-top:14px}
+@media(max-width:760px){.catalog-reset-btn{width:100%;justify-content:center}.filter-control>svg{display:none}}
