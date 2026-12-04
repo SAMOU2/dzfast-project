@@ -636,3 +636,57 @@ html[dir="rtl"] .footer-links{direction:rtl}
 .catalog-filter-chip:hover{border-color:#e3a3ab;background:#fff5f6;color:var(--red)}
 .empty-state .btn{margin-top:14px}
 @media(max-width:760px){.catalog-reset-btn{width:100%;justify-content:center}.filter-control>svg{display:none}}
+
+/* Admin desktop : menu latéral figé à hauteur d'écran et scroll du contenu indépendant.
+   Superadmin / Déconnexion / Voir le site restent toujours visibles en bas du menu,
+   quelle que soit la longueur de l'onglet (Dashboard, Pièces, Commandes…). */
+@media (min-width: 761px) {
+  .admin-shell {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .admin-sidebar-youtube {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .admin-sidebar-youtube .admin-logo-youtube { flex: 0 0 auto; }
+  .admin-sidebar-youtube .admin-nav-groups {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .admin-sidebar-youtube .admin-sidebar-bottom-youtube {
+    flex: 0 0 auto;
+    margin-top: 0;
+    background: #0f0f10;
+  }
+  .admin-main {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+  }
+  .admin-main .admin-topbar {
+    flex: 0 0 auto;
+    position: sticky;
+    top: 0;
+    z-index: 15;
+  }
+  .admin-main .admin-content {
+    flex: 1 0 auto;
+    width: 100%;
+  }
+  .admin-dashboard-mode .admin-content {
+    min-height: calc(100vh - 68px);
+    min-height: calc(100dvh - 68px);
+  }
+}
