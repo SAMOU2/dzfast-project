@@ -176,16 +176,33 @@ export function getDemoCatalogPlan() {
     baseStock: part.baseStock,
     ageDays: part.forceAge ?? part.ageDays,
     isNew: part.pinnedNew ? 1 : 0,
-    images: [`/uploads/demo-${part.asset}.webp`, `/uploads/demo-${part.asset}-detail.webp`]
+    images: [`/uploads/demo-${part.asset}.webp`, `/uploads/demo-${part.asset}-verso.webp`]
   }));
 }
 
+export function getDemoPartImages(part) {
+  // 2 vues réellement différentes de la même pièce : recto puis verso (jamais deux zooms quasi identiques).
+  return [...new Set([`/uploads/demo-${part.asset}.webp`, `/uploads/demo-${part.asset}-verso.webp`])];
+}
+
 async function copyDemoAssets(targetDir) {
+  const requiredFiles = new Set([
+    path.basename(BANNER.imageUrl),
+    ...PARTS.flatMap(part => getDemoPartImages(part).map(url => path.basename(url)))
+  ]);
+  const missing = [];
+  for (const file of requiredFiles) {
+    try {
+      await fs.access(path.join(DEMO_ASSETS_DIR, file));
+    } catch {
+      missing.push(file);
+    }
+  }
+  if (missing.length) {
+    throw new Error(`Assets de démonstration manquants dans ${DEMO_ASSETS_DIR} : ${missing.join(', ')}`);
+  }
   const entries = await fs.readdir(DEMO_ASSETS_DIR);
   const webpFiles = entries.filter(name => name.endsWith('.webp')).sort();
-  if (webpFiles.length < 25) {
-    throw new Error(`Assets de démonstration incomplets (${webpFiles.length}/25 fichiers WebP trouvés dans ${DEMO_ASSETS_DIR}).`);
-  }
   await fs.mkdir(targetDir, { recursive: true });
   for (const file of webpFiles) {
     await fs.copyFile(path.join(DEMO_ASSETS_DIR, file), path.join(targetDir, path.basename(file)));
@@ -211,6 +228,7 @@ export async function seedDemo({ db = pool, targetUploadDir = uploadDir, log = c
     ratesConfigured: 0,
     partsCreated: 0,
     galleriesFilled: 0,
+    galleriesUpgraded: 0,
     ordersCreated: 0,
     requestsCreated: 0,
     bannerCreated: false,
@@ -318,15 +336,29 @@ export async function seedDemo({ db = pool, targetUploadDir = uploadDir, log = c
         stats.partsCreated += 1;
       }
 
-      const [imageRows] = await connection.execute('SELECT COUNT(*) AS total FROM part_images WHERE part_id = ?', [partId]);
-      if (Number(imageRows[0].total) === 0) {
-        for (const assetSuffix of ['', '-detail']) {
-          await connection.execute('INSERT INTO part_images (part_id, image_url) VALUES (?, ?)', [
-            partId,
-            `/uploads/demo-${part.asset}${assetSuffix}.webp`
-          ]);
+      const [imageRows] = await connection.execute('SELECT id, image_url FROM part_images WHERE part_id = ? ORDER BY id', [partId]);
+      const expectedImages = getDemoPartImages(part);
+      if (imageRows.length === 0) {
+        for (const imageUrl of expectedImages) {
+          await connection.execute('INSERT INTO part_images (part_id, image_url) VALUES (?, ?)', [partId, imageUrl]);
         }
         stats.galleriesFilled += 1;
+      } else {
+        // Mise à niveau non destructive : remplace uniquement l'ancien zoom démo quasi identique
+        // (`demo-<asset>-detail.webp`) par la vraie vue verso. Toute image personnalisée est conservée telle quelle.
+        const legacyDetailUrl = `/uploads/demo-${part.asset}-detail.webp`;
+        const hasVerso = imageRows.some(row => row.image_url === expectedImages[1]);
+        let upgraded = false;
+        for (const row of imageRows) {
+          if (row.image_url !== legacyDetailUrl) continue;
+          if (hasVerso) {
+            await connection.execute('DELETE FROM part_images WHERE id = ?', [row.id]);
+          } else {
+            await connection.execute('UPDATE part_images SET image_url = ? WHERE id = ?', [expectedImages[1], row.id]);
+          }
+          upgraded = true;
+        }
+        if (upgraded) stats.galleriesUpgraded += 1;
       }
       partByKey.set(part.key, { id: partId, name: part.name, price: part.price, baseStock: part.baseStock });
     }
@@ -444,7 +476,7 @@ export async function seedDemo({ db = pool, targetUploadDir = uploadDir, log = c
     log('\n✅ Données de démonstration DZFAST prêtes (aucune donnée existante supprimée).');
     log(`   • Images WebP copiées dans uploads/ : ${stats.copiedAssets}`);
     log(`   • Tarifs wilayas renseignés (uniquement ceux à 0/0) : ${stats.ratesConfigured}`);
-    log(`   • Catalogue : ${BRANDS.length} marques, ${Object.values(MODELS).flat().length} modèles, ${CATEGORIES.length} catégories, ${PARTS.length} pièces (nouvelles : ${stats.partsCreated}, galeries complétées : ${stats.galleriesFilled})`);
+    log(`   • Catalogue : ${BRANDS.length} marques, ${Object.values(MODELS).flat().length} modèles, ${CATEGORIES.length} catégories, ${PARTS.length} pièces (nouvelles : ${stats.partsCreated}, galeries complétées : ${stats.galleriesFilled}, galeries passées en recto/verso : ${stats.galleriesUpgraded})`);
     log(`   • Stocks démo : ${stats.outOfStockCount} en rupture, ${stats.lowStockCount} en stock faible (≤ ${LOW_STOCK_THRESHOLD}), ${PARTS.length - stats.outOfStockCount - stats.lowStockCount} en stock`);
     log(`   • Commandes démo créées : ${stats.ordersCreated} / ${ORDERS.length} · Demandes de pièces créées : ${stats.requestsCreated} / ${REQUESTS.length}`);
     log(`   • Bannière d'accueil : ${stats.bannerCreated ? 'ajoutée et active' : 'déjà présente'}`);
