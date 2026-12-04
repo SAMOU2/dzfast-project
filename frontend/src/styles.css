@@ -523,3 +523,87 @@ html[dir="rtl"] .footer-links{direction:rtl}
   .brand-name-row{grid-template-columns:minmax(0,1fr) 86px}
   .brand-presets-grid{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
 }
+
+/* Rotation 3D d'une simple photo importée (volume extrudé GPU, sans dépendance) */
+.media-spin3d-view{min-width:0}
+.media-spin3d-wrap{position:relative}
+.media-spin3d-wrap .media-arrow{z-index:6}
+.p3d-stage{
+  position:relative;height:390px;border:1px solid var(--line);border-radius:16px;overflow:hidden;
+  display:grid;place-items:center;isolation:isolate;cursor:grab;touch-action:pan-y;
+  user-select:none;-webkit-user-select:none;
+  background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#f3f5f9 68%,#e8ecf2 100%);
+}
+.p3d-stage.is-dragging{cursor:grabbing}
+.p3d-stage:focus-visible{outline:3px solid rgba(38,112,230,.5);outline-offset:3px}
+.p3d-backdrop-ring{
+  position:absolute;left:50%;top:56%;width:66%;height:52px;transform:translate(-50%,0);
+  border-radius:50%;border:1px solid rgba(28,32,63,.07);
+  background:radial-gradient(ellipse at center,rgba(28,32,63,.03) 0%,transparent 70%);
+  pointer-events:none;
+}
+.p3d-floor-shadow{
+  position:absolute;left:50%;top:50%;height:20px;width:200px;border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(12,18,34,.34) 0%,rgba(12,18,34,.12) 48%,transparent 72%);
+  transform:translate(-50%,100px);pointer-events:none;will-change:transform,width,opacity;
+}
+.p3d-scene{
+  position:relative;z-index:2;width:100%;height:100%;display:grid;place-items:center;
+  perspective:1150px;perspective-origin:50% 44%;pointer-events:none;
+}
+.p3d-object{
+  position:relative;transform-style:preserve-3d;will-change:transform;
+  transform:rotateX(-9deg) rotateY(-24deg);
+  --p3d-gloss-x:50%;--p3d-gloss:.18;
+}
+.p3d-layer{
+  position:absolute;inset:0;background-position:center;background-repeat:no-repeat;background-size:100% 100%;
+  backface-visibility:visible;-webkit-backface-visibility:visible;pointer-events:none;
+}
+.p3d-layer-front{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.p3d-sheen{
+  position:absolute;inset:0;pointer-events:none;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  -webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  background:linear-gradient(105deg,transparent 28%,rgba(255,255,255,var(--p3d-gloss,.18)) 47%,rgba(255,255,255,calc(var(--p3d-gloss,.18) * .35)) 54%,transparent 68%);
+  background-size:220% 100%;background-position:var(--p3d-gloss-x,50%) 0;
+}
+@supports not ((-webkit-mask-image: url("")) or (mask-image: url(""))){
+  .p3d-sheen{display:none}
+}
+.p3d-badge{
+  position:absolute;z-index:5;top:12px;left:12px;display:inline-flex;align-items:center;gap:6px;
+  padding:6px 10px;border-radius:999px;background:rgba(28,32,63,.88);color:#fff;
+  font-size:10px;font-weight:800;letter-spacing:.2px;pointer-events:none;
+}
+.p3d-controls{
+  position:absolute;z-index:6;top:10px;right:10px;display:inline-flex;align-items:center;gap:4px;
+  padding:4px;border:1px solid rgba(220,225,234,.9);border-radius:999px;background:rgba(255,255,255,.94);
+  box-shadow:0 6px 18px rgba(20,28,50,.08);
+}
+.p3d-control-btn{
+  width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--navy);
+  display:grid;place-items:center;cursor:pointer;transition:background .15s ease,color .15s ease;
+}
+.p3d-control-btn:hover:not(:disabled){background:#eef1f6}
+.p3d-control-btn.is-active{background:var(--navy);color:#fff}
+.p3d-control-btn:disabled{opacity:.35;cursor:not-allowed}
+.p3d-control-sep{width:1px;height:16px;background:#e2e5ec;margin:0 2px}
+.p3d-hint{bottom:12px;max-width:calc(100% - 24px)}
+.p3d-fallback{position:relative;z-index:2;width:100%;height:100%;display:grid;place-items:center;padding:20px}
+.p3d-fallback img{max-width:100%;max-height:82%;object-fit:contain}
+.p3d-fallback p{font-size:11px;color:var(--muted);margin:6px 0 0}
+html[dir="rtl"] .p3d-badge{left:auto;right:12px}
+html[dir="rtl"] .p3d-controls{right:auto;left:10px}
+@media(max-width:760px){
+  .p3d-stage{height:280px}
+  .p3d-scene{perspective:900px}
+  .p3d-hint{font-size:9px;padding:7px 10px;bottom:10px}
+  .p3d-badge{top:10px;left:10px;font-size:9px;padding:5px 8px}
+  .p3d-controls{top:8px;right:8px;padding:3px;gap:2px}
+  .p3d-control-btn{width:28px;height:28px}
+  html[dir="rtl"] .p3d-badge{left:auto;right:10px}
+  html[dir="rtl"] .p3d-controls{right:auto;left:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .p3d-control-btn{transition:none}
+}

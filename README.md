@@ -190,15 +190,20 @@ UPLOAD_DIR=uploads
 - Tester connexion `/admin/login`, tarifs des 58 wilayas, création d'une pièce, commande test, décrémentation du stock, suivi (code + téléphone) et annulation (remise en stock).
 - Ne jamais publier `.env` ni `backend/.secrets/`. Sauvegarder régulièrement MySQL, `backend/uploads/` et `backend/.secrets/` (pour conserver les sessions admin 8 h / refresh 7 jours). Laisser Passenger gérer le processus (pas de PM2/Docker) avec un pool MySQL modeste (`DB_CONNECTION_LIMIT=5`).
 
-## Médias produit : une photo et effet interactif gratuit
+## Médias produit : rotation 3D automatique depuis une simple photo
 
-Le formulaire Administration → Pièces ne propose désormais qu’un seul champ photo : une image JPG, PNG ou WebP, de 5 Mo maximum. Le backend enregistre cette image dans `backend/uploads` et sa référence dans `part_images`.
+Le formulaire Administration → Pièces ne demande qu’une seule photo : JPG, PNG ou WebP (5 Mo maximum). La transparence d’un PNG détouré est conservée lors de l’optimisation WebP (`alpha: true`). Le backend enregistre l’image dans `backend/uploads` et sa référence dans `part_images`, sans changement de schéma MySQL.
 
-Sur la fiche client, React applique un effet de perspective 2.5D : le visiteur peut glisser sur l’image pour l’incliner et zoomer. Cet effet utilise React et CSS, sans bibliothèque payante, sans clé API et sans appel externe.
+Sur la fiche client (`/piece/:id`), l’onglet **« Rotation 3D » s’ouvre par défaut** dès qu’une photo existe (`Photo3DRotator.jsx` + `utils/photo3d.js`), entièrement en local dans le navigateur, sans bibliothèque 3D, sans clé API et sans service payant :
 
-**Limite technique :** une photo unique reste une image plane. L’effet 2.5D ne reconstitue pas les côtés, le dos ni les dimensions réelles de la pièce. Il ne s’agit pas d’un véritable modèle volumétrique. Pour afficher un vrai objet 3D, il faut toujours un fichier GLB créé séparément (par exemple avec Blender) ; les anciens GLB et les anciennes vues 360° déjà enregistrés restent lisibles pour compatibilité, mais le nouveau formulaire ne demande plus ces fichiers.
+- **Préparation automatique de la silhouette** : si le PNG/WebP a déjà de la transparence, elle est utilisée directement ; sinon, sur un fond clair uniforme (fond blanc studio), un flood-fill depuis les bords détoure uniquement le fond extérieur (les zones blanches internes à la pièce sont préservées), puis l’image est recadrée sur la pièce. Des garde-fous évitent tout détourage sur fond sombre/coloré ou image vide.
+- **Volume 3D extrudé GPU** (`preserve-3d`, 14 tranches détourées / 10 en repli) : face avant couleur, tranche assombrie, face arrière, reflet spéculaire et ombre au sol dynamique.
+- **Interactions** : rotation automatique à 360° dès l’affichage (reprise 1,8 s après manipulation), glisser souris/doigt avec inertie, zoom molette ou boutons ±, pause/reprise auto, réinitialisation, navigation clavier (flèches, `+`/`-`, espace, `Échap`). Sur mobile, le geste vertical reste réservé au défilement de la page (`touch-action: pan-y`).
+- **Performance & accessibilité** : animation hors React (`requestAnimationFrame` → `transform` GPU), pause hors écran ou onglet masqué, cache mémoire limité à 8 pièces, `prefers-reduced-motion` respecté (auto-rotation coupée par défaut), FR/AR.
+- **Repli sûr** : si la lecture canvas est bloquée (CORS non configuré pour l’origine du site) ou indisponible, la photo d’origine tourne quand même en volume 3D carte, sans erreur.
+- **Autres onglets** : « Photo » (perspective 2.5D + zoom) reste disponible, ainsi que les vignettes/flèches si plusieurs photos existent. Les anciens modèles `.glb` (« Modèle 3D », prioritaire quand présent) et séquences 360° restent lisibles.
 
-Aucune migration MySQL n’est nécessaire pour cette évolution : les colonnes et tables historiques `model_3d_url` et `part_360_images` sont conservées afin de ne pas perdre les anciens médias.
+**Limite technique honnête :** à partir d’une seule photo plane, le volume 3D est une extrusion simulée — la face arrière affichée est un miroir assombri de la photo, pas la vraie géométrie ni les détails invisibles du dos de la pièce (qui nécessiteraient un vrai modèle 3D/GLB ou plusieurs photos).
 
 ## Correctifs qualité ajoutés (décembre 2026)
 

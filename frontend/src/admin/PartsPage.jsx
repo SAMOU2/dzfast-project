@@ -90,7 +90,8 @@ export default function PartsPage() {
     try {
       if (!editing && !photoFile) throw new Error('Ajoutez une photo du produit.');
       if (photoFile && photoFile.size > imageLimit) throw new Error('La photo doit faire 5 Mo maximum.');
-      const optimized = photoFile ? await optimizeImages([photoFile], { maxDimension: 1440, quality: 0.82 }) : [];
+      // alpha: true conserve la transparence d'un PNG détouré lors de la conversion WebP (meilleur volume 3D côté client).
+      const optimized = photoFile ? await optimizeImages([photoFile], { maxDimension: 1440, quality: 0.86, alpha: true }) : [];
       const formData = new FormData();
       Object.entries(form).forEach(([key, value]) => {
         formData.append(key, typeof value === 'boolean' ? String(value) : value ?? '');
