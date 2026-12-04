@@ -12,6 +12,7 @@ import { HttpError } from '../utils/httpError.js';
 import { uploadDir } from '../config/paths.js';
 import { LOW_STOCK_THRESHOLD } from '../config/constants.js';
 import { UNITS_SOLD_SQL, IS_BEST_SELLER_SQL, BEST_SELLER_ORDER_SQL, RECENT_PARTS_ORDER_SQL } from '../utils/partSales.js';
+import { existingMediaUrl, filterExistingMedia } from '../utils/localMedia.js';
 import { getAccessTokenSecret, ACCESS_TOKEN_TTL, REFRESH_TOKEN_TTL_SECONDS } from '../config/jwtKeys.js';
 import { issueRefreshToken, consumeRefreshToken, revokeRefreshToken, revokeAllForAdmin } from '../utils/refreshTokens.js';
 
@@ -177,8 +178,16 @@ router.get('/dashboard', asyncHandler(async (_req, res) => {
      WHERE status <> 'annulee'`
   );
 
+  // Vérité complète du stock : healthy + low + out_of_stock = count (total des références).
   const [[partsTotal]] = await pool.query(
-    'SELECT COUNT(*) AS count FROM parts'
+    `SELECT
+       COUNT(*) AS count,
+       COALESCE(SUM(stock), 0) AS total_units,
+       COALESCE(SUM(CASE WHEN stock > ? THEN 1 ELSE 0 END), 0) AS healthy,
+       COALESCE(SUM(CASE WHEN stock > 0 AND stock <= ? THEN 1 ELSE 0 END), 0) AS low,
+       COALESCE(SUM(CASE WHEN stock = 0 THEN 1 ELSE 0 END), 0) AS out_of_stock
+     FROM parts`,
+    [LOW_STOCK_THRESHOLD, LOW_STOCK_THRESHOLD]
   );
 
   const [[newOrders]] = await pool.query(
@@ -226,17 +235,12 @@ router.get('/dashboard', asyncHandler(async (_req, res) => {
      LIMIT 6`
   );
 
-  const [lowStock] = await pool.query(
+  // Stock réel des pièces : ruptures (0) puis stocks les plus bas en premier, pour ne jamais masquer une alerte.
+  const [stockParts] = await pool.query(
     `SELECT id, name, stock
      FROM parts
-     WHERE stock <= ?
-     ORDER BY stock ASC, name
-     LIMIT 6`,
-    [LOW_STOCK_THRESHOLD]
-  );
-  const [[lowStockCount]] = await pool.query(
-    'SELECT COUNT(*) AS count FROM parts WHERE stock <= ?',
-    [LOW_STOCK_THRESHOLD]
+     ORDER BY stock ASC, name ASC
+     LIMIT 6`
   );
 
   const [latestRequests] = await pool.query(
@@ -279,9 +283,18 @@ router.get('/dashboard', asyncHandler(async (_req, res) => {
     new_requests: requests.count,
     sales_last_7_days: salesLast7Days,
     latest_orders: latest,
-    low_stock: lowStock,
-    low_stock_total: lowStockCount.count,
+    low_stock: stockParts.filter(part => Number(part.stock) <= LOW_STOCK_THRESHOLD),
+    low_stock_total: Number(partsTotal.low) + Number(partsTotal.out_of_stock),
     low_stock_threshold: LOW_STOCK_THRESHOLD,
+    stock_overview: {
+      threshold: LOW_STOCK_THRESHOLD,
+      total_parts: Number(partsTotal.count),
+      total_units: Number(partsTotal.total_units),
+      healthy: Number(partsTotal.healthy),
+      low: Number(partsTotal.low),
+      out_of_stock: Number(partsTotal.out_of_stock)
+    },
+    stock_parts: stockParts,
     latest_requests: latestRequests,
     best_sellers: bestSellers
   });
@@ -295,7 +308,8 @@ router.get('/parts', asyncHandler(async (req, res) => {
   for (const [key, field] of [['brand_id','p.brand_id'],['category_id','p.category_id'],['model_id','p.model_id']]) {
     if (req.query[key]) { where.push(`${field}=?`); values.push(Number(req.query[key])); }
   }
-  if (req.query.stock === 'low') { where.push('p.stock <= ?'); values.push(LOW_STOCK_THRESHOLD); }
+  if (req.query.stock === 'healthy') { where.push('p.stock > ?'); values.push(LOW_STOCK_THRESHOLD); }
+  if (req.query.stock === 'low') { where.push('p.stock > 0 AND p.stock <= ?'); values.push(LOW_STOCK_THRESHOLD); }
   if (req.query.stock === 'available') where.push('p.stock > 0');
   if (req.query.stock === 'out') where.push('p.stock = 0');
   const bestSellersOnly = req.query.bestSeller === '1';
@@ -313,8 +327,9 @@ router.get('/parts', asyncHandler(async (req, res) => {
      FROM parts p JOIN brands b ON b.id=p.brand_id JOIN phone_models m ON m.id=p.model_id JOIN categories c ON c.id=p.category_id
      WHERE ${clause} ORDER BY ${orderSql} LIMIT ? OFFSET ?`, [...values, limit, offset]
   );
+  const checkedItems = await Promise.all(items.map(async item => ({ ...item, image_url: await existingMediaUrl(item.image_url) })));
   res.json({
-    items,
+    items: checkedItems,
     total: count[0].total,
     catalog_total: catalogCount.total,
     low_stock_threshold: LOW_STOCK_THRESHOLD,
@@ -326,8 +341,9 @@ router.get('/parts', asyncHandler(async (req, res) => {
 router.get('/parts/:id', asyncHandler(async (req, res) => {
   const [rows] = await pool.execute('SELECT * FROM parts WHERE id=?', [req.params.id]);
   if (!rows.length) throw new HttpError(404, 'Pièce introuvable.');
-  const [images] = await pool.execute('SELECT id,image_url FROM part_images WHERE part_id=? ORDER BY id', [req.params.id]);
-  const [images360] = await pool.execute('SELECT id,image_url,frame_order FROM part_360_images WHERE part_id=? ORDER BY frame_order,id', [req.params.id]);
+  const [rawImages] = await pool.execute('SELECT id,image_url FROM part_images WHERE part_id=? ORDER BY id', [req.params.id]);
+  const [rawImages360] = await pool.execute('SELECT id,image_url,frame_order FROM part_360_images WHERE part_id=? ORDER BY frame_order,id', [req.params.id]);
+  const [images, images360] = await Promise.all([filterExistingMedia(rawImages), filterExistingMedia(rawImages360)]);
   res.json({ ...rows[0], images, images360 });
 }));
 
