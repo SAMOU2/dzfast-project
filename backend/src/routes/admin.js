@@ -47,6 +47,17 @@ const logoUpload = multer({
     cb(null, true);
   }
 });
+// Instance dédiée aux bannières de l'accueil (champ 'image', distinct de 'images' des photos de pièces).
+const bannerUpload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (file.fieldname !== 'image' || !['image/jpeg','image/png','image/webp'].includes(file.mimetype)) {
+      return cb(new HttpError(400, "L'image de la bannière doit être au format JPG, PNG ou WebP (5 Mo maximum)."));
+    }
+    cb(null, true);
+  }
+});
 function uploadedFiles(req) {
   return Object.values(req.files || {}).flat();
 }
@@ -647,17 +658,57 @@ router.put('/settings/delivery-rates', asyncHandler(async (req,res)=>{
 }));
 
 router.get('/settings/banners', asyncHandler(async (_req,res)=>{const [rows]=await pool.query('SELECT * FROM banners ORDER BY sort_order,id');res.json(rows);}));
-router.post('/settings/banners', upload.single('image'), asyncHandler(async (req,res)=>{
-  const title=String(req.body.title||'').trim(); if(!title) throw new HttpError(400,'Titre de bannière obligatoire.');
-  const [r]=await pool.execute('INSERT INTO banners (title,image_url,link_url,is_active,sort_order) VALUES (?,?,?,?,?)',[title,imageUrl(req.file),req.body.link_url||null,req.body.is_active==='false'?0:1,Number(req.body.sort_order||0)]);
-  res.status(201).json({id:r.insertId,message:'Bannière ajoutée.'});
+function sanitizeBannerLink(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null; // null = /catalog par défaut côté boutique.
+  if (raw.length > 500) throw new HttpError(400, 'Le lien de la bannière est trop long (500 caractères maximum).');
+  // Lien interne (/catalog?new=1, /demande...) ou URL externe https:// uniquement : bloque javascript:, data: et //hote.
+  if ((raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\') && !/[\s<>"']/.test(raw)) || /^https:\/\/[^\s<>"']+$/i.test(raw)) {
+    return raw;
+  }
+  throw new HttpError(400, 'Lien invalide : utilisez un chemin commençant par / (ex. /catalog?new=1) ou une URL https://.');
+}
+
+function parseBannerPayload(body = {}) {
+  const title = String(body.title || '').trim();
+  if (!title) throw new HttpError(400, 'Titre de bannière obligatoire.');
+  if (title.length > 180) throw new HttpError(400, 'Le titre de la bannière est trop long (180 caractères maximum).');
+  const linkUrl = sanitizeBannerLink(body.link_url);
+  const isActive = body.is_active === 'false' || body.is_active === '0' || body.is_active === false ? 0 : 1;
+  const sortOrder = Number.isFinite(Number(body.sort_order)) ? Math.trunc(Number(body.sort_order)) : 0;
+  return { title, linkUrl, isActive, sortOrder };
+}
+
+router.post('/settings/banners', bannerUpload.single('image'), asyncHandler(async (req, res) => {
+  try {
+    const { title, linkUrl, isActive, sortOrder } = parseBannerPayload(req.body);
+    const image = imageUrl(req.file);
+    const [r] = await pool.execute(
+      'INSERT INTO banners (title,image_url,link_url,is_active,sort_order) VALUES (?,?,?,?,?)',
+      [title, image, linkUrl, isActive, sortOrder]
+    );
+    res.status(201).json({ id: r.insertId, image_url: image, message: 'Bannière ajoutée.' });
+  } catch (error) {
+    await removeLocalFiles([imageUrl(req.file)]);
+    throw error;
+  }
 }));
-router.put('/settings/banners/:id', upload.single('image'), asyncHandler(async (req,res)=>{
-  const title=String(req.body.title||'').trim(); if(!title) throw new HttpError(400,'Titre de bannière obligatoire.');
-  const [old]=await pool.execute('SELECT image_url FROM banners WHERE id=?',[req.params.id]); if(!old.length) throw new HttpError(404,'Bannière introuvable.');
-  const nextImage=req.file?imageUrl(req.file):old[0].image_url;
-  await pool.execute('UPDATE banners SET title=?,image_url=?,link_url=?,is_active=?,sort_order=? WHERE id=?',[title,nextImage,req.body.link_url||null,req.body.is_active==='false'?0:1,Number(req.body.sort_order||0),req.params.id]);
-  if(req.file) await removeLocalFiles([old[0].image_url]); res.json({message:'Bannière modifiée.'});
+router.put('/settings/banners/:id', bannerUpload.single('image'), asyncHandler(async (req, res) => {
+  try {
+    const { title, linkUrl, isActive, sortOrder } = parseBannerPayload(req.body);
+    const [old] = await pool.execute('SELECT image_url FROM banners WHERE id=?', [req.params.id]);
+    if (!old.length) throw new HttpError(404, 'Bannière introuvable.');
+    const nextImage = req.file ? imageUrl(req.file) : old[0].image_url;
+    await pool.execute(
+      'UPDATE banners SET title=?,image_url=?,link_url=?,is_active=?,sort_order=? WHERE id=?',
+      [title, nextImage, linkUrl, isActive, sortOrder, req.params.id]
+    );
+    if (req.file && old[0].image_url && old[0].image_url !== nextImage) await removeLocalFiles([old[0].image_url]);
+    res.json({ message: 'Bannière modifiée.', image_url: nextImage });
+  } catch (error) {
+    await removeLocalFiles([imageUrl(req.file)]);
+    throw error;
+  }
 }));
 router.delete('/settings/banners/:id', asyncHandler(async (req,res)=>{
   const [rows]=await pool.execute('SELECT image_url FROM banners WHERE id=?',[req.params.id]); if(!rows.length) throw new HttpError(404,'Bannière introuvable.');
