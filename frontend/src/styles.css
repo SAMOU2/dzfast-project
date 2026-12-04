@@ -437,18 +437,8 @@ html[dir="rtl"] .footer-links{direction:rtl}
 
 
 
-/* Demo GIF du geste de rotation sur la fiche produit */
+/* Colonne média de la fiche produit */
 .product-media-column{min-width:0;display:grid;gap:14px;align-content:start}
-.rotation-demo-card{display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:14px;padding:13px 15px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(115deg,#fbfcff,#f4f7fc)}
-.rotation-demo-copy{display:flex;align-items:flex-start;gap:10px;min-width:0}
-.rotation-demo-icon{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border-radius:10px;background:#eaf1ff;color:#2368d8}
-.rotation-demo-copy h2{margin:1px 0 5px;font-size:12px;font-weight:900;color:var(--navy)}
-.rotation-demo-copy p{margin:0 0 5px;font-size:11px;line-height:1.45;color:#626a7d}
-.rotation-demo-copy small{display:block;font-size:9px;line-height:1.45;color:#81889a}
-.rotation-demo-visual{position:relative;display:grid;place-items:center;min-width:0;overflow:hidden;border-radius:11px;background:#111827}
-.rotation-demo-visual img{display:block;width:118px;height:118px;max-width:100%;object-fit:cover}
-.rotation-demo-visual span{position:absolute;left:5px;right:5px;bottom:5px;display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 5px;border-radius:7px;background:rgba(4,9,20,.78);color:#fff;font-size:9px;font-weight:700}
-@media(max-width:760px){.rotation-demo-card{grid-template-columns:minmax(0,1fr) 96px;gap:9px;padding:10px}.rotation-demo-visual img{width:96px;height:96px}.rotation-demo-copy h2{font-size:11px}.rotation-demo-copy p{font-size:10px}.rotation-demo-copy small{font-size:8px}}
 
 /* Marques : vitrine client — logo seul par carte (aucun héritage de .brand-tile span) */
 .brand-showcase-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
