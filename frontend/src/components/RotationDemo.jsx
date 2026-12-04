@@ -12,7 +12,7 @@ export default function RotationDemo() {
         <div>
           <h2>{isArabic ? 'كيف تدوّر القطعة؟' : 'Comment faire tourner la pièce ?'}</h2>
           <p>{isArabic ? 'اسحب بإصبعك على الصورة لاستكشاف المنتج.' : 'Faites glisser votre doigt ou la souris sur l’image du produit.'}</p>
-          <small>{isArabic ? 'لرؤية 360° حقيقية، يلزم تسلسل صور أو نموذج ثلاثي الأبعاد.' : 'La rotation 360° réelle nécessite une série de vues ou un modèle 3D.'}</small>
+          <small>{isArabic ? 'دوران تلقائي 360° مولّد من الصورة، أو اسحب لتدويرها بنفسك.' : 'Rotation 3D automatique à 360° dès l’import d’une simple photo.'}</small>
         </div>
       </div>
       <div className="rotation-demo-visual">

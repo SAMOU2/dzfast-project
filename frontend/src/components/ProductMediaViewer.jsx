@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Images, RotateCw, Box as BoxIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Images, Rotate3d, RotateCw, Box as BoxIcon } from 'lucide-react';
 import { imageSrc } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import Photo3DRotator from './Photo3DRotator';
 
 function MediaSkeleton({ label = 'Chargement...' }) {
   return <div className="media-loading-skeleton" role="status" aria-live="polite" aria-label={label}>
@@ -13,15 +14,19 @@ function MediaSkeleton({ label = 'Chargement...' }) {
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+const pickDefaultMode = (hasPhotos, hasFrames, hasLegacy3d) => (
+  hasLegacy3d ? '3d' : hasPhotos ? 'spin3d' : hasFrames ? '360' : '3d'
+);
+
 /**
- * Une photo unique reçoit un effet de perspective 2.5D local.
- * Les anciennes séquences 360° et anciens GLB restent lisibles pour compatibilité.
+ * Par défaut, une photo importée (PNG/JPG/WebP) est présentée en rotation 3D interactive.
+ * L'onglet Photo (perspective 2.5D + zoom) reste disponible, ainsi que les anciennes séquences 360° et GLB.
  */
 export default function ProductMediaViewer({ part }) {
   const gallery = part.images || [];
   const frames = part.images360 || [];
   const hasLegacy3d = Boolean(part.model_3d_url);
-  const [mode, setMode] = useState(gallery.length ? 'photos' : frames.length ? '360' : '3d');
+  const [mode, setMode] = useState(() => pickDefaultMode(gallery.length > 0, frames.length > 0, hasLegacy3d));
   const [photoIndex, setPhotoIndex] = useState(0);
   const [frameIndex, setFrameIndex] = useState(0);
   const [photoLoaded, setPhotoLoaded] = useState(false);
@@ -38,7 +43,7 @@ export default function ProductMediaViewer({ part }) {
   const { isArabic } = useLanguage();
 
   useEffect(() => {
-    setMode(gallery.length ? 'photos' : frames.length ? '360' : '3d');
+    setMode(pickDefaultMode(gallery.length > 0, frames.length > 0, hasLegacy3d));
     setPhotoIndex(0);
     setFrameIndex(0);
     setPhotoLoaded(false);
@@ -154,10 +159,19 @@ export default function ProductMediaViewer({ part }) {
     setTilt(old => ({ ...old, scale: clamp(old.scale + change, 1, 1.85) }));
   };
 
+  const selectPhoto = index => {
+    setPhotoLoaded(false);
+    setPhotoIndex((index + gallery.length) % gallery.length);
+    setTilt({ x: 0, y: 0, scale: 1 });
+  };
+
   const tabs = [
-    ...(gallery.length ? [{ id: 'photos', label: isArabic ? 'الصورة' : 'Photo', icon: Images }] : []),
-    ...(frames.length ? [{ id: '360', label: isArabic ? 'عرض 360°' : 'Ancienne vue 360°', icon: RotateCw }] : []),
-    ...(hasLegacy3d ? [{ id: '3d', label: isArabic ? 'نموذج ثلاثي الأبعاد' : 'Ancien modèle 3D', icon: BoxIcon }] : [])
+    ...(gallery.length ? [
+      { id: 'spin3d', label: isArabic ? 'تدوير 3D' : 'Rotation 3D', icon: Rotate3d },
+      { id: 'photos', label: isArabic ? 'الصورة' : 'Photo', icon: Images }
+    ] : []),
+    ...(frames.length ? [{ id: '360', label: isArabic ? 'عرض 360°' : 'Vue 360°', icon: RotateCw }] : []),
+    ...(hasLegacy3d ? [{ id: '3d', label: isArabic ? 'نموذج ثلاثي الأبعاد' : 'Modèle 3D', icon: BoxIcon }] : [])
   ];
 
   if (!tabs.length) return <div className="detail-gallery"><div className="detail-placeholder">DZFAST</div></div>;
@@ -171,6 +185,18 @@ export default function ProductMediaViewer({ part }) {
         const Icon = tab.icon;
         return <button key={tab.id} type="button" role="tab" aria-selected={mode === tab.id} className={mode === tab.id ? 'media-tab active' : 'media-tab'} onClick={() => { setMode(tab.id); setModelReady(false); setModelError(false); }}><Icon size={15}/> {tab.label}</button>;
       })}
+    </div>}
+
+    {mode === 'spin3d' && selectedPhoto && <div className="media-spin3d-view">
+      <div className="media-spin3d-wrap">
+        <Photo3DRotator key={selectedPhoto.image_url} photo={selectedPhoto} partName={part.name}/>
+        {gallery.length > 1 && <>
+          <button className="media-arrow left" type="button" aria-label={isArabic ? 'الصورة السابقة' : 'Photo précédente'} onPointerDown={event => event.stopPropagation()} onClick={() => selectPhoto(photoIndex - 1)}><ChevronLeft/></button>
+          <button className="media-arrow right" type="button" aria-label={isArabic ? 'الصورة التالية' : 'Photo suivante'} onPointerDown={event => event.stopPropagation()} onClick={() => selectPhoto(photoIndex + 1)}><ChevronRight/></button>
+        </>}
+      </div>
+      {gallery.length > 1 && <div className="media-thumbnails">{gallery.map((image, index) => <button key={image.id || image.image_url} type="button" className={index === photoIndex ? 'selected' : ''} onClick={() => selectPhoto(index)} aria-label={`${isArabic ? 'عرض الصورة' : 'Afficher la photo'} ${index + 1}`}><img src={imageSrc(image.image_url)} alt="" loading="lazy" decoding="async"/></button>)}</div>}
+      <p className="media-helper">{isArabic ? 'دوران ثلاثي الأبعاد مولّد من الصورة: اسحب للتدوير 360°. الوجه الخلفي انعكاس تقديري وليس صورة فعلية لظهر القطعة.' : 'Rotation 3D générée à partir de la photo : glissez pour tourner à 360°. Le volume est simulé (le dos est un miroir, pas la vraie face cachée).'}</p>
     </div>}
 
     {mode === 'photos' && selectedPhoto && <div className="media-photo-view">
@@ -208,11 +234,11 @@ export default function ProductMediaViewer({ part }) {
         />
         <span className="media-photo-hint"><BoxIcon size={14}/> {isArabic ? 'اسحب لاستكشاف الصورة' : 'Glissez pour explorer · Pincez pour zoomer'}</span>
         {gallery.length > 1 && <>
-          <button className="media-arrow left" type="button" aria-label={isArabic ? 'الصورة السابقة' : 'Photo précédente'} onPointerDown={event => event.stopPropagation()} onClick={() => { setPhotoLoaded(false); setPhotoIndex(index => (index - 1 + gallery.length) % gallery.length); setTilt({ x: 0, y: 0, scale: 1 }); }}><ChevronLeft/></button>
-          <button className="media-arrow right" type="button" aria-label={isArabic ? 'الصورة التالية' : 'Photo suivante'} onPointerDown={event => event.stopPropagation()} onClick={() => { setPhotoLoaded(false); setPhotoIndex(index => (index + 1) % gallery.length); setTilt({ x: 0, y: 0, scale: 1 }); }}><ChevronRight/></button>
+          <button className="media-arrow left" type="button" aria-label={isArabic ? 'الصورة السابقة' : 'Photo précédente'} onPointerDown={event => event.stopPropagation()} onClick={() => selectPhoto(photoIndex - 1)}><ChevronLeft/></button>
+          <button className="media-arrow right" type="button" aria-label={isArabic ? 'الصورة التالية' : 'Photo suivante'} onPointerDown={event => event.stopPropagation()} onClick={() => selectPhoto(photoIndex + 1)}><ChevronRight/></button>
         </>}
       </div>
-      {gallery.length > 1 && <div className="media-thumbnails">{gallery.map((image, index) => <button key={image.id || image.image_url} type="button" className={index === photoIndex ? 'selected' : ''} onClick={() => { setPhotoLoaded(false); setPhotoIndex(index); setTilt({ x: 0, y: 0, scale: 1 }); }} aria-label={`${isArabic ? 'عرض الصورة' : 'Afficher la photo'} ${index + 1}`}><img src={imageSrc(image.image_url)} alt="" loading="lazy" decoding="async"/></button>)}</div>}
+      {gallery.length > 1 && <div className="media-thumbnails">{gallery.map((image, index) => <button key={image.id || image.image_url} type="button" className={index === photoIndex ? 'selected' : ''} onClick={() => selectPhoto(index)} aria-label={`${isArabic ? 'عرض الصورة' : 'Afficher la photo'} ${index + 1}`}><img src={imageSrc(image.image_url)} alt="" loading="lazy" decoding="async"/></button>)}</div>}
       <p className="media-helper">{isArabic ? 'هذا تأثير منظور ثنائي الأبعاد محسّن، وليس نموذجًا ثلاثي الأبعاد حقيقيًا.' : 'Effet de perspective 2.5D sur la photo : il ne reconstitue pas les faces cachées de la pièce.'}</p>
     </div>}
 
