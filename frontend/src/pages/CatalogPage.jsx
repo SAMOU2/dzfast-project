@@ -4,6 +4,7 @@ import { SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api, apiError } from '../api';
 import ProductCard from '../components/ProductCard';
 import { useLanguage } from '../context/LanguageContext';
+import useRefetchOnVisible from '../hooks/useRefetchOnVisible';
 
 export default function CatalogPage() {
   const [params, setParams] = useSearchParams();
@@ -13,6 +14,7 @@ export default function CatalogPage() {
   const [categories, setCategories] = useState([]);
   const [term, setTerm] = useState(params.get('search') || '');
   const [error, setError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
   const page = Number(params.get('page') || 1);
   const searchTerm = params.get('search') || '';
   // Synchronisé avec les liens « Tout voir » de l'accueil (/catalog?new=1 et /catalog?bestSeller=1).
@@ -24,7 +26,8 @@ export default function CatalogPage() {
     const query = new URLSearchParams(params);
     query.set('limit', '12');
     api.get(`/public/parts?${query.toString()}`).then(r => { setData(r.data); setError(''); }).catch(e => setError(apiError(e)));
-  }, [params]);
+  }, [params, reloadTick]);
+  useRefetchOnVisible(() => setReloadTick(tick => tick + 1));
 
   const setFilter = (key, value) => {
     const next = new URLSearchParams(params);

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Edit3, Images, Plus, Search, Trash2, UploadCloud, X, Box } from 'lucide-react';
 import { api, apiError, imageSrc, money } from '../api';
 import { optimizeImages } from '../utils/optimizeImage';
+import useRefetchOnVisible from '../hooks/useRefetchOnVisible';
 
 // Une pièce nouvellement ajoutée apparaît par défaut dans « Nouveaux produits » (décochable si besoin).
 const initial = { brand_id: '', model_id: '', category_id: '', name: '', description: '', price: '', stock: '0', is_new: true, is_best_seller: false };
@@ -41,6 +42,7 @@ export default function PartsPage() {
 
   const load = () => api.get('/admin/parts', { params: { search: filters.search, brand_id: filters.brand_id, category_id: filters.category_id, stock: filters.stock, bestSeller: filters.highlight === 'bestSeller' ? '1' : '', new: filters.highlight === 'new' ? '1' : '', page, limit: 15 } })
     .then(response => setData(response.data)).catch(error => setError(apiError(error)));
+  useRefetchOnVisible(load, { enabled: !modal && !busy });
 
   const initialListLoaded = useRef(false);
   useEffect(() => {
@@ -144,6 +146,7 @@ export default function PartsPage() {
   const visibleModels = models.filter(model => !form.brand_id || String(model.brand_id) === String(form.brand_id));
   const activeCurrentImages = currentImages.filter(image => !removeIds.includes(image.id));
   const lowStockThreshold = Number(data.low_stock_threshold ?? 5);
+  const newProductDays = Number(data.new_product_days ?? 30);
   const catalogTotal = Number(data.catalog_total ?? data.total);
   const hasActiveFilters = Boolean(filters.search || filters.brand_id || filters.category_id || filters.stock || filters.highlight);
   const stockFilterLabel = filters.stock === 'healthy'
@@ -180,7 +183,7 @@ export default function PartsPage() {
       <div className="table-wrap"><table><thead><tr><th>Photo</th><th>Pièce</th><th>Modèle</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Aperçu</th><th>Actions</th></tr></thead>
         <tbody>{data.items.map(part => <tr key={part.id}>
           <td><div className="table-thumb">{part.image_url ? <img src={imageSrc(part.image_url)} alt=""/> : <span>DZ</span>}</div></td>
-          <td><b>{part.name}</b><small>{part.brand_name}</small>{(!!part.is_new || !!part.is_best_seller || Number(part.units_sold) > 0) && <div className="part-media-flags part-row-flags">{!!part.is_new && <span className="is-new-flag">Nouveau</span>}{(!!part.is_best_seller || Number(part.units_sold) > 0) && <span className="is-best-flag" title={Number(part.units_sold) > 0 ? `${part.units_sold} unité(s) vendue(s) hors annulations` : 'Mis en avant manuellement'}>Meilleure vente{Number(part.units_sold) > 0 ? ` · ${part.units_sold} vendue(s)` : ''}</span>}</div>}</td><td>{part.model_name}</td><td>{part.category_name}</td><td>{money(part.price)}</td>
+          <td><b>{part.name}</b><small>{part.brand_name}</small>{(!!part.is_new || !!part.is_recent || !!part.is_best_seller || Number(part.units_sold) > 0) && <div className="part-media-flags part-row-flags">{(!!part.is_new || !!part.is_recent) && <span className="is-new-flag" title={part.is_recent ? `Ajoutée depuis moins de ${newProductDays} jours (automatique)${part.is_new ? ' + épinglée' : ''}` : 'Épinglée manuellement comme nouveauté'}>Nouveau</span>}{(!!part.is_best_seller || Number(part.units_sold) > 0) && <span className="is-best-flag" title={Number(part.units_sold) > 0 ? `${part.units_sold} unité(s) vendue(s) hors annulations` : 'Mis en avant manuellement'}>Meilleure vente{Number(part.units_sold) > 0 ? ` · ${part.units_sold} vendue(s)` : ''}</span>}</div>}</td><td>{part.model_name}</td><td>{part.category_name}</td><td>{money(part.price)}</td>
           <td><span className={part.stock <= lowStockThreshold ? 'stock-warning' : ''}>{part.stock}{part.stock <= lowStockThreshold ? ' · Faible' : ''}</span></td>
           <td>{part.image_url ? <span className="part-media-flags"><span><Box size={14}/> Vue interactive</span></span> : <small>Sans photo</small>}</td>
           <td><div className="table-actions"><button onClick={() => openEdit(part.id)} aria-label="Modifier"><Edit3 size={16}/></button><button onClick={() => remove(part.id)} aria-label="Supprimer"><Trash2 size={16}/></button></div></td>
@@ -213,7 +216,7 @@ export default function PartsPage() {
           <legend>Mise en avant sur la page d’accueil</legend>
           <label className={`part-visibility-option${form.is_new ? ' is-checked' : ''}`}>
             <input type="checkbox" checked={!!form.is_new} onChange={event => setForm(old => ({ ...old, is_new: event.target.checked }))}/>
-            <span><b>Nouveau produit</b><small>Affiché dans « Nouveaux produits » avec le badge Nouveautés</small></span>
+            <span><b>Nouveau produit</b><small>Automatique pendant {newProductDays} jours après l’ajout ; coché = conservé au-delà</small></span>
           </label>
           <label className={`part-visibility-option${form.is_best_seller ? ' is-checked' : ''}`}>
             <input type="checkbox" checked={!!form.is_best_seller} onChange={event => setForm(old => ({ ...old, is_best_seller: event.target.checked }))}/>
