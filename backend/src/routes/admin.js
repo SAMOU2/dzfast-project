@@ -187,16 +187,18 @@ router.get('/dashboard', asyncHandler(async (_req, res) => {
     "SELECT COUNT(*) AS count FROM product_requests WHERE status = 'nouvelle'"
   );
 
-  // Ventes des 7 derniers jours : correction ONLY_FULL_GROUP_BY.
+  // Ventes réelles des 7 derniers jours (même base CURDATE() que "aujourd'hui").
+  // DATE_FORMAT renvoie 'YYYY-MM-DD' en texte : évite le décalage d'un jour lié à la sérialisation UTC d'un DATE MySQL.
   const [salesLast7Days] = await pool.query(
     `SELECT
-       DATE(created_at) AS day,
+       DATE_FORMAT(created_at, '%Y-%m-%d') AS day,
        COUNT(*) AS orders_count,
        COALESCE(SUM(total), 0) AS revenue
      FROM orders
      WHERE created_at >= CURDATE() - INTERVAL 6 DAY
+       AND created_at < CURDATE() + INTERVAL 1 DAY
        AND status <> 'annulee'
-     GROUP BY DATE(created_at)
+     GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d')
      ORDER BY day ASC`
   );
 

@@ -217,6 +217,7 @@ Sur la fiche client (`/piece/:id`), **la rotation 3D s’affiche directement, sa
 - Images optimisées dans le navigateur avant transfert (WebP/réduction dimensions) et limite de volume totale des photos côté API.
 - Route HTML dédiée aux aperçus sociaux: `/api/public/share/parts/:id`. Définir `PUBLIC_SITE_URL` côté backend et `VITE_API_URL` en production.
 - Tableau de bord enrichi avec les demandes récentes et libellés de statuts lisibles; lien Administration retiré du pied de page public.
+- Graphique « Montants commandés » (7 jours) : vraies valeurs en DZD sur l’axe (graduations entières adaptées, jamais « 0k »), montant exact affiché au-dessus de chaque jour avec vente, infobulle date + DZD + nombre de commandes, et dates MySQL `DATE_FORMAT(..., '%Y-%m-%d')` sans décalage d’un jour en UTC+1.
 - Accueil avec la section « Les plus vendus » basée sur `is_best_seller`.
 
 ## Marques et logos prédéfinis
