@@ -26,7 +26,7 @@ import { hasAdminSession } from './api';
 
 function ClientLayout() {
   const { direction } = useLanguage();
-  return <div dir={direction}><SiteHeader /><Outlet /><SiteFooter /></div>;
+  return <div dir={direction} className="site-layout"><SiteHeader /><Outlet /><SiteFooter /></div>;
 }
 
 function RequireAdmin({ children }) {

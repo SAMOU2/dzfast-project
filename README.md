@@ -236,6 +236,13 @@ Dans **Administration → Marques & catégories**, 23 marques disposent d'un log
 - Les marques déjà en base sans `logo_url` affichent automatiquement leur logo prédéfini dès que leur nom correspond : aucune migration SQL n'est nécessaire.
 - Sur la boutique, « Acheter par marque » présente des cartes blanches épurées affichant **uniquement le logo** de chaque marque (toute la carte est cliquable vers `/marque/:id`, avec le nom de la marque en texte sobre si aucun logo n'existe), et la page `/marque/:id` affiche le logo dans son en-tête.
 
+## Footer boutique professionnel
+
+- **Couleurs et contraste** : dégradé ardoise profond (`#111526 → #0b0e19`) surmonté d’un fin liseré rouge DZFAST, titres blancs, liens `#b4bdd1` lisibles (survol blanc avec micro-décalage adapté au RTL), pictogrammes rouges doux, et barre inférieure `#080b13` distincte.
+- **4 colonnes équilibrées** : marque + badges « Paiement à la livraison » / « 58 wilayas desservies », **Boutique** (Catalogue, Nouveautés, Meilleures ventes, Panier), **Service client** (Suivi de commande, Demander une pièce, Commander sans compte) et **Livraison & paiement** (Domicile/Stopdesk, espèces à la réception, confirmation téléphonique). Traductions FR/AR complètes ; grille 4 → 2 → 1 colonnes.
+- **Toujours collé en bas de l’écran** : `.site-layout` en colonne `min-height: 100dvh` avec `.site-footer { margin-top: auto }` élimine toute bande blanche sous le footer sur les pages courtes (recherche vide, panier vide, suivi, demande).
+- **Zéro débordement horizontal mobile (320 px / 390 px)** : grille de recherche de l’en-tête en `minmax(0, 1fr)` + `min-width: 0` et espacements compacts de la navigation ≤ 760 px / ≤ 360 px — plus de bande blanche latérale lors d’un glissement horizontal sur mobile.
+
 ## Menu sombre et chargement squelette cohérent
 
 L'administration utilise un menu latéral sombre organisé par sections, et la boutique un en-tête à accents sombres. Au clic sur un onglet admin (ou au rafraîchissement F5), le vrai menu et la vraie barre supérieure restent fixes : seule la zone `.admin-content` affiche dès la première frame un squelette adapté à la page cible (tableau et filtres pour Pièces/Commandes, étapes et 2 panneaux pour Détail commande, tarifs wilayas pour Réglages, grille sombre pour Tableau de bord, etc.).

@@ -6,6 +6,7 @@ const messages = {
   fr: {
     search: 'Rechercher une pièce, une marque...', catalog: 'Catalogue', tracking: 'Suivi', cart: 'Panier', language: 'العربية',
     footerAbout: 'Pièces détachées de qualité pour téléphones.', followOrder: 'Suivre ma commande',
+    footerShop: 'Boutique', footerHelp: 'Service client', footerDelivery: 'Livraison & paiement', footerCod: 'Paiement à la livraison', footerWilayas: '58 wilayas desservies', footerHomeStopdesk: 'À domicile ou Stopdesk', footerByWilaya: 'Tarif selon votre wilaya', footerNoOnlinePay: 'En espèces à la réception', footerPhoneConfirm: 'Confirmation par téléphone', footerPhoneConfirmSub: 'Nous vous appelons après la commande', footerRights: 'Tous droits réservés',
     heroEyebrow: 'DZFAST · PIÈCES TÉLÉPHONES', heroTitle: 'Pièces de qualité pour tous les téléphones', heroText: 'Trouvez la bonne pièce pour votre téléphone et commandez en quelques étapes.', discover: 'Découvrir les produits', categories: 'Acheter par catégorie', brands: 'Acheter par marque', newProducts: 'Nouveaux produits', bestSellers: 'Les plus vendus', viewAll: 'Tout voir', noProducts: 'Aucun produit publié pour le moment. Revenez bientôt.',
     productSearch: 'Rechercher une pièce...', allBrands: 'Toutes les marques', allCategories: 'Toutes les catégories', allProducts: 'Tous les produits', newOnly: 'Nouveautés', results: 'produit(s) disponible(s)', previous: 'Précédent', next: 'Suivant',
     add: 'Ajouter', added: 'Ajouté au panier', view: 'Voir', quantity: 'Quantité', inStock: 'en stock', outOfStock: 'Rupture de stock', addToCart: 'Ajouter au panier', buyNow: 'Commander maintenant', share: 'Partager',
@@ -19,6 +20,7 @@ const messages = {
   ar: {
     search: 'ابحث عن قطعة أو علامة تجارية...', catalog: 'المنتجات', tracking: 'تتبع الطلب', cart: 'السلة', language: 'Français',
     footerAbout: 'قطع غيار عالية الجودة للهواتف.', followOrder: 'تتبع طلبي',
+    footerShop: 'المتجر', footerHelp: 'خدمة العملاء', footerDelivery: 'التوصيل والدفع', footerCod: 'الدفع عند الاستلام', footerWilayas: 'التوصيل إلى 58 ولاية', footerHomeStopdesk: 'إلى المنزل أو مكتب التوصيل', footerByWilaya: 'السعر حسب ولايتك', footerNoOnlinePay: 'نقداً عند الاستلام', footerPhoneConfirm: 'تأكيد الطلب عبر الهاتف', footerPhoneConfirmSub: 'نتصل بكم بعد إرسال الطلب', footerRights: 'جميع الحقوق محفوظة',
     heroEyebrow: 'DZFAST · قطع غيار الهواتف', heroTitle: 'قطع غيار عالية الجودة لجميع الهواتف', heroText: 'اعثر على القطعة المناسبة لهاتفك واطلبها في خطوات بسيطة.', discover: 'اكتشف المنتجات', categories: 'تسوق حسب الفئة', brands: 'تسوق حسب العلامة التجارية', newProducts: 'منتجات جديدة', bestSellers: 'الأكثر مبيعاً', viewAll: 'عرض الكل', noProducts: 'لا توجد منتجات متاحة حالياً. يرجى العودة لاحقاً.',
     productSearch: 'ابحث عن قطعة...', allBrands: 'كل العلامات التجارية', allCategories: 'كل الفئات', allProducts: 'كل المنتجات', newOnly: 'منتجات جديدة', results: 'منتج متاح', previous: 'السابق', next: 'التالي',
     add: 'أضف', added: 'تمت الإضافة إلى السلة', view: 'عرض', quantity: 'الكمية', inStock: 'متوفر في المخزون', outOfStock: 'نفدت الكمية', addToCart: 'أضف إلى السلة', buyNow: 'اطلب الآن', share: 'مشاركة',
