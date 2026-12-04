@@ -176,19 +176,25 @@ export function getDemoCatalogPlan() {
     baseStock: part.baseStock,
     ageDays: part.forceAge ?? part.ageDays,
     isNew: part.pinnedNew ? 1 : 0,
-    images: [`/uploads/demo-${part.asset}.webp`, `/uploads/demo-${part.asset}-verso.webp`]
+    images: [getDemoPartImage(part)]
   }));
 }
 
-export function getDemoPartImages(part) {
-  // 2 vues réellement différentes de la même pièce : recto puis verso (jamais deux zooms quasi identiques).
-  return [...new Set([`/uploads/demo-${part.asset}.webp`, `/uploads/demo-${part.asset}-verso.webp`])];
+export function getDemoPartImage(part) {
+  // Une seule photo principale par pièce, exactement comme dans l'admin (upload maxCount: 1).
+  return `/uploads/demo-${part.asset}.webp`;
+}
+
+function getDemoPartSeedImages(part) {
+  // Tous les visuels que le seed a pu générer pour cette pièce (seuls ceux-ci peuvent être nettoyés).
+  const base = `/uploads/demo-${part.asset}`;
+  return new Set([`${base}.webp`, `${base}-detail.webp`, `${base}-verso.webp`]);
 }
 
 async function copyDemoAssets(targetDir) {
   const requiredFiles = new Set([
     path.basename(BANNER.imageUrl),
-    ...PARTS.flatMap(part => getDemoPartImages(part).map(url => path.basename(url)))
+    ...PARTS.map(part => path.basename(getDemoPartImage(part)))
   ]);
   const missing = [];
   for (const file of requiredFiles) {
@@ -311,7 +317,7 @@ export async function seedDemo({ db = pool, targetUploadDir = uploadDir, log = c
       }
     }
 
-    // 5. Pièces détachées + galeries (2 vues : plan studio + détail macro).
+    // 5. Pièces détachées + photo principale unique (cohérent avec l'admin : 1 photo par produit).
     const partByKey = new Map();
     for (const part of PARTS) {
       const slug = `dz-${part.key}`;
@@ -337,26 +343,32 @@ export async function seedDemo({ db = pool, targetUploadDir = uploadDir, log = c
       }
 
       const [imageRows] = await connection.execute('SELECT id, image_url FROM part_images WHERE part_id = ? ORDER BY id', [partId]);
-      const expectedImages = getDemoPartImages(part);
+      const mainImageUrl = getDemoPartImage(part);
       if (imageRows.length === 0) {
-        for (const imageUrl of expectedImages) {
-          await connection.execute('INSERT INTO part_images (part_id, image_url) VALUES (?, ?)', [partId, imageUrl]);
-        }
+        await connection.execute('INSERT INTO part_images (part_id, image_url) VALUES (?, ?)', [partId, mainImageUrl]);
         stats.galleriesFilled += 1;
       } else {
-        // Mise à niveau non destructive : remplace uniquement l'ancien zoom démo quasi identique
-        // (`demo-<asset>-detail.webp`) par la vraie vue verso. Toute image personnalisée est conservée telle quelle.
-        const legacyDetailUrl = `/uploads/demo-${part.asset}-detail.webp`;
-        const hasVerso = imageRows.some(row => row.image_url === expectedImages[1]);
+        // Ramène la pièce à 1 seule photo principale. Ne supprime ou ne réécrit JAMAIS une photo
+        // personnalisée ajoutée dans l'admin : seuls les visuels seed de cette pièce sont nettoyés.
+        const seedUrls = getDemoPartSeedImages(part);
+        const hasCustomImage = imageRows.some(row => !seedUrls.has(row.image_url));
         let upgraded = false;
-        for (const row of imageRows) {
-          if (row.image_url !== legacyDetailUrl) continue;
-          if (hasVerso) {
+        if (hasCustomImage) {
+          for (const row of imageRows) {
+            if (!seedUrls.has(row.image_url)) continue;
             await connection.execute('DELETE FROM part_images WHERE id = ?', [row.id]);
-          } else {
-            await connection.execute('UPDATE part_images SET image_url = ? WHERE id = ?', [expectedImages[1], row.id]);
+            upgraded = true;
           }
-          upgraded = true;
+        } else {
+          const [first, ...extraSeedRows] = imageRows;
+          if (first.image_url !== mainImageUrl) {
+            await connection.execute('UPDATE part_images SET image_url = ? WHERE id = ?', [mainImageUrl, first.id]);
+            upgraded = true;
+          }
+          for (const row of extraSeedRows) {
+            await connection.execute('DELETE FROM part_images WHERE id = ?', [row.id]);
+            upgraded = true;
+          }
         }
         if (upgraded) stats.galleriesUpgraded += 1;
       }
@@ -473,10 +485,10 @@ export async function seedDemo({ db = pool, targetUploadDir = uploadDir, log = c
   }
 
   if (log) {
-    log('\n✅ Données de démonstration DZFAST prêtes (aucune donnée existante supprimée).');
+    log('\n✅ Données de démonstration DZFAST prêtes (vos données et photos personnalisées sont préservées).');
     log(`   • Images WebP copiées dans uploads/ : ${stats.copiedAssets}`);
     log(`   • Tarifs wilayas renseignés (uniquement ceux à 0/0) : ${stats.ratesConfigured}`);
-    log(`   • Catalogue : ${BRANDS.length} marques, ${Object.values(MODELS).flat().length} modèles, ${CATEGORIES.length} catégories, ${PARTS.length} pièces (nouvelles : ${stats.partsCreated}, galeries complétées : ${stats.galleriesFilled}, galeries passées en recto/verso : ${stats.galleriesUpgraded})`);
+    log(`   • Catalogue : ${BRANDS.length} marques, ${Object.values(MODELS).flat().length} modèles, ${CATEGORIES.length} catégories, ${PARTS.length} pièces (nouvelles : ${stats.partsCreated}, galeries complétées : ${stats.galleriesFilled}, galeries ramenées à 1 photo principale : ${stats.galleriesUpgraded})`);
     log(`   • Stocks démo : ${stats.outOfStockCount} en rupture, ${stats.lowStockCount} en stock faible (≤ ${LOW_STOCK_THRESHOLD}), ${PARTS.length - stats.outOfStockCount - stats.lowStockCount} en stock`);
     log(`   • Commandes démo créées : ${stats.ordersCreated} / ${ORDERS.length} · Demandes de pièces créées : ${stats.requestsCreated} / ${REQUESTS.length}`);
     log(`   • Bannière d'accueil : ${stats.bannerCreated ? 'ajoutée et active' : 'déjà présente'}`);
