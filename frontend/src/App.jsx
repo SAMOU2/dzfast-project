@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, Outlet } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import SiteHeader from './components/SiteHeader';
 import SiteFooter from './components/SiteFooter';
+import SiteContentSkeleton from './components/SiteContentSkeleton';
 import HomePage from './pages/HomePage';
 import CatalogPage from './pages/CatalogPage';
 import BrandPage from './pages/BrandPage';
@@ -26,7 +27,17 @@ import { hasAdminSession } from './api';
 
 function ClientLayout() {
   const { direction } = useLanguage();
-  return <div dir={direction} className="site-layout"><SiteHeader /><Outlet /><SiteFooter /></div>;
+  return (
+    <div dir={direction} className="site-layout">
+      <SiteHeader />
+      <div className="site-content-stage">
+        <SiteContentSkeleton>
+          <Outlet />
+        </SiteContentSkeleton>
+      </div>
+      <SiteFooter />
+    </div>
+  );
 }
 
 function RequireAdmin({ children }) {
