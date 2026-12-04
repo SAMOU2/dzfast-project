@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { resolveBrandLogo } from '../utils/brandLogos';
 
 /** Affiche le vrai logo d'une marque, avec repli monogramme si aucun logo n'est disponible ou lisible. */
-export default function BrandLogo({ brand, className = 'brand-logo-img', fallbackClassName = 'brand-logo-fallback' }) {
+export default function BrandLogo({ brand, className = 'brand-logo-img', fallbackClassName = 'brand-logo-fallback', fallbackText = '' }) {
   const name = String(brand?.name || '').trim();
   const src = resolveBrandLogo(brand);
   const [failedSrc, setFailedSrc] = useState('');
@@ -10,7 +10,7 @@ export default function BrandLogo({ brand, className = 'brand-logo-img', fallbac
   useEffect(() => { setFailedSrc(''); }, [src]);
 
   if (!src || failedSrc === src) {
-    return <span className={fallbackClassName} aria-hidden="true">{(name[0] || 'D').toUpperCase()}</span>;
+    return <span className={fallbackClassName} aria-hidden="true">{fallbackText || (name[0] || 'D').toUpperCase()}</span>;
   }
 
   return (
