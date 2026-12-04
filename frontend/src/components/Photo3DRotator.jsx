@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, Rotate3d, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Rotate3d } from 'lucide-react';
 import { imageSrc } from '../api';
 import { buildPhoto3dAsset } from '../utils/photo3d';
 import { useLanguage } from '../context/LanguageContext';
@@ -27,9 +27,8 @@ export default function Photo3DRotator({ photo, partName = '', onReady }) {
   const rawUrl = imageSrc(photo?.image_url);
   const [asset, setAsset] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [autoRotate, setAutoRotate] = useState(() => !prefersReducedMotion());
-  const [zoomLevel, setZoomLevel] = useState(1);
   const [dragging, setDragging] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
   const [stageSize, setStageSize] = useState({ width: 520, height: 390 });
 
   const stageRef = useRef(null);
@@ -42,20 +41,18 @@ export default function Photo3DRotator({ photo, partName = '', onReady }) {
     zoom: 1,
     velocity: 0,
     autoSpeed: 0,
-    auto: autoRotate,
+    auto: !prefersReducedMotion(),
     dragging: false,
     visible: true,
     lastInteraction: -10000
   });
-
-  useEffect(() => { viewRef.current.auto = autoRotate; }, [autoRotate]);
 
   useEffect(() => {
     let alive = true;
     setAsset(null);
     setFailed(false);
     Object.assign(viewRef.current, { yaw: -24, pitch: -9, zoom: 1, velocity: 0, autoSpeed: 0, lastInteraction: -10000 });
-    setZoomLevel(1);
+    setHasInteracted(false);
     pointersRef.current.clear();
 
     buildPhoto3dAsset(rawUrl)
@@ -107,7 +104,6 @@ export default function Photo3DRotator({ photo, partName = '', onReady }) {
     const value = clamp(next, MIN_ZOOM, MAX_ZOOM);
     viewRef.current.zoom = value;
     viewRef.current.lastInteraction = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    setZoomLevel(value);
   }, []);
 
   const resetView = useCallback(() => {
@@ -118,7 +114,6 @@ export default function Photo3DRotator({ photo, partName = '', onReady }) {
       velocity: 0,
       lastInteraction: -10000
     });
-    setZoomLevel(1);
   }, []);
 
   // Zoom molette (écouteur non passif pour autoriser preventDefault sans avertissement React).
@@ -238,6 +233,7 @@ export default function Photo3DRotator({ photo, partName = '', onReady }) {
       event.currentTarget.setPointerCapture?.(event.pointerId);
       viewRef.current.dragging = true;
       setDragging(true);
+      setHasInteracted(true);
     }
   };
 
@@ -258,6 +254,7 @@ export default function Photo3DRotator({ photo, partName = '', onReady }) {
       event.currentTarget.setPointerCapture?.(event.pointerId);
       viewRef.current.dragging = true;
       setDragging(true);
+      setHasInteracted(true);
     }
 
     const dx = event.clientX - pointer.lastX;
@@ -304,7 +301,8 @@ export default function Photo3DRotator({ photo, partName = '', onReady }) {
       setZoom(view.zoom - 0.15);
     } else if (event.key === ' ') {
       event.preventDefault();
-      setAutoRotate(old => !old);
+      view.auto = !view.auto;
+      view.lastInteraction = view.auto ? -10000 : now;
     } else if (event.key === 'Escape' || event.key === 'Home') {
       event.preventDefault();
       resetView();
@@ -397,60 +395,11 @@ export default function Photo3DRotator({ photo, partName = '', onReady }) {
         </div>
       )}
 
-      {asset && (
-        <>
-          <span className="p3d-badge"><Rotate3d size={13}/> {isArabic ? 'تدوير 3D · 360°' : 'Rotation 3D · 360°'}</span>
-
-          <div className="p3d-controls" onPointerDown={event => event.stopPropagation()}>
-            <button
-              type="button"
-              className={`p3d-control-btn${autoRotate ? ' is-active' : ''}`}
-              onClick={() => setAutoRotate(old => !old)}
-              aria-pressed={autoRotate}
-              title={autoRotate ? (isArabic ? 'إيقاف الدوران التلقائي' : 'Mettre en pause la rotation automatique') : (isArabic ? 'تشغيل الدوران التلقائي' : 'Lancer la rotation automatique')}
-              aria-label={autoRotate ? (isArabic ? 'إيقاف الدوران التلقائي' : 'Pause rotation automatique') : (isArabic ? 'تشغيل الدوران التلقائي' : 'Rotation automatique')}
-            >
-              {autoRotate ? <Pause size={15}/> : <Play size={15}/>}
-            </button>
-            <button
-              type="button"
-              className="p3d-control-btn"
-              onClick={resetView}
-              title={isArabic ? 'إعادة ضبط العرض' : 'Réinitialiser la vue'}
-              aria-label={isArabic ? 'إعادة ضبط العرض' : 'Réinitialiser la vue 3D'}
-            >
-              <RotateCcw size={15}/>
-            </button>
-            <span className="p3d-control-sep" aria-hidden="true" />
-            <button
-              type="button"
-              className="p3d-control-btn"
-              onClick={() => setZoom(viewRef.current.zoom - 0.15)}
-              disabled={zoomLevel <= MIN_ZOOM + 0.001}
-              title={isArabic ? 'تصغير' : 'Zoom arrière'}
-              aria-label={isArabic ? 'تصغير' : 'Zoom arrière'}
-            >
-              <ZoomOut size={15}/>
-            </button>
-            <button
-              type="button"
-              className="p3d-control-btn"
-              onClick={() => setZoom(viewRef.current.zoom + 0.15)}
-              disabled={zoomLevel >= MAX_ZOOM - 0.001}
-              title={isArabic ? 'تكبير' : 'Zoom avant'}
-              aria-label={isArabic ? 'تكبير' : 'Zoom avant'}
-            >
-              <ZoomIn size={15}/>
-            </button>
-          </div>
-
-          <span className="media-photo-hint p3d-hint">
-            <Rotate3d size={14}/>
-            {autoRotate
-              ? (isArabic ? 'دوران تلقائي · اسحب للتحكم' : 'Rotation auto · Glissez pour contrôler à 360°')
-              : (isArabic ? 'اسحب للتدوير · عجلة الفأرة للتكبير' : 'Glissez pour tourner · Molette ou ± pour zoomer')}
-          </span>
-        </>
+      {asset && !hasInteracted && (
+        <span className="media-photo-hint p3d-hint">
+          <Rotate3d size={14}/>
+          {isArabic ? 'اسحب باليد لتدوير القطعة · عجلة الفأرة للتكبير' : 'Glissez à la main pour tourner à 360° · Molette pour zoomer'}
+        </span>
       )}
     </div>
   );

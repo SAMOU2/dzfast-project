@@ -570,40 +570,12 @@ html[dir="rtl"] .footer-links{direction:rtl}
 @supports not ((-webkit-mask-image: url("")) or (mask-image: url(""))){
   .p3d-sheen{display:none}
 }
-.p3d-badge{
-  position:absolute;z-index:5;top:12px;left:12px;display:inline-flex;align-items:center;gap:6px;
-  padding:6px 10px;border-radius:999px;background:rgba(28,32,63,.88);color:#fff;
-  font-size:10px;font-weight:800;letter-spacing:.2px;pointer-events:none;
-}
-.p3d-controls{
-  position:absolute;z-index:6;top:10px;right:10px;display:inline-flex;align-items:center;gap:4px;
-  padding:4px;border:1px solid rgba(220,225,234,.9);border-radius:999px;background:rgba(255,255,255,.94);
-  box-shadow:0 6px 18px rgba(20,28,50,.08);
-}
-.p3d-control-btn{
-  width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--navy);
-  display:grid;place-items:center;cursor:pointer;transition:background .15s ease,color .15s ease;
-}
-.p3d-control-btn:hover:not(:disabled){background:#eef1f6}
-.p3d-control-btn.is-active{background:var(--navy);color:#fff}
-.p3d-control-btn:disabled{opacity:.35;cursor:not-allowed}
-.p3d-control-sep{width:1px;height:16px;background:#e2e5ec;margin:0 2px}
-.p3d-hint{bottom:12px;max-width:calc(100% - 24px)}
+.p3d-hint{bottom:12px;max-width:calc(100% - 24px);pointer-events:none;opacity:.88;transition:opacity .25s ease}
 .p3d-fallback{position:relative;z-index:2;width:100%;height:100%;display:grid;place-items:center;padding:20px}
 .p3d-fallback img{max-width:100%;max-height:82%;object-fit:contain}
 .p3d-fallback p{font-size:11px;color:var(--muted);margin:6px 0 0}
-html[dir="rtl"] .p3d-badge{left:auto;right:12px}
-html[dir="rtl"] .p3d-controls{right:auto;left:10px}
 @media(max-width:760px){
   .p3d-stage{height:280px}
   .p3d-scene{perspective:900px}
   .p3d-hint{font-size:9px;padding:7px 10px;bottom:10px}
-  .p3d-badge{top:10px;left:10px;font-size:9px;padding:5px 8px}
-  .p3d-controls{top:8px;right:8px;padding:3px;gap:2px}
-  .p3d-control-btn{width:28px;height:28px}
-  html[dir="rtl"] .p3d-badge{left:auto;right:10px}
-  html[dir="rtl"] .p3d-controls{right:auto;left:8px}
-}
-@media(prefers-reduced-motion:reduce){
-  .p3d-control-btn{transition:none}
 }
