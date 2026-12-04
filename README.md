@@ -201,7 +201,7 @@ Sur la fiche client (`/piece/:id`), **la rotation 3D s’affiche directement, sa
 - **Interactions à la main** : rotation automatique à 360° dès l’affichage (reprise 1,8 s après manipulation), **glisser main/souris/doigt avec inertie** sur toute la surface, zoom à la molette / pincement pavé tactile. Aucun bouton ni badge ne recouvre la pièce ; la discrète indication « Glissez à la main pour tourner » disparaît dès le premier glissement. Raccourcis clavier facultatifs : flèches (tourner), `+`/`-` (zoom), `Espace` (pause/reprise auto), `Échap` (réinitialiser). Sur mobile, le geste vertical reste réservé au défilement de la page (`touch-action: pan-y`).
 - **Performance & accessibilité** : animation hors React (`requestAnimationFrame` → `transform` GPU), pause hors écran ou onglet masqué, cache mémoire limité à 8 pièces, `prefers-reduced-motion` respecté (auto-rotation coupée par défaut), FR/AR.
 - **Repli sûr** : si la lecture canvas est bloquée (CORS non configuré pour l’origine du site) ou indisponible, la photo d’origine tourne quand même en volume 3D carte, sans erreur.
-- **Compatibilité** : flèches et vignettes disponibles si plusieurs photos existent. Aucun onglet n’est affiché pour les photos classiques ; le sélecteur de vues n’apparaît que pour d’anciennes fiches possédant un modèle `.glb` (prioritaire) ou une séquence 360° historique.
+- **Aucun onglet ni bouton de changement de vue sur aucune pièce** : la meilleure vue s’affiche directement et se tourne à la main — modèle `.glb` existant en priorité (repli automatique s’il échoue), sinon vraie séquence 360° historique (glissement direct, indication auto-masquée au premier geste), sinon rotation 3D générée depuis la photo. Flèches et vignettes uniquement lorsque plusieurs photos existent.
 
 **Limite technique honnête :** à partir d’une seule photo plane, le volume 3D est une extrusion simulée — la face arrière affichée est un miroir assombri de la photo, pas la vraie géométrie ni les détails invisibles du dos de la pièce (qui nécessiteraient un vrai modèle 3D/GLB ou plusieurs photos).
 
@@ -213,7 +213,7 @@ Sur la fiche client (`/piece/:id`), **la rotation 3D s’affiche directement, sa
 - Langue FR/AR globale sur les pages publiques, direction RTL et choix mémorisé.
 - Chargement Google Fonts Manrope/DM Sans, styles `:focus-visible` et messages de confirmation d'ajout au panier.
 - Formulaire « Commander maintenant » en fenêtre modale accessible.
-- L’effet photo 2.5D ne charge aucune bibliothèque 3D supplémentaire; les anciens modèles GLB sont lus à la demande avec le composant `@google/model-viewer`.
+- La rotation 3D depuis photo ne charge aucune bibliothèque 3D supplémentaire (l’ancienne vue 2.5D et les onglets `Rotation 3D / Photo / Vue 360° / Modèle 3D` ont été supprimés) ; les anciens modèles GLB sont lus à la demande avec `@google/model-viewer`.
 - Images optimisées dans le navigateur avant transfert (WebP/réduction dimensions) et limite de volume totale des photos côté API.
 - Route HTML dédiée aux aperçus sociaux: `/api/public/share/parts/:id`. Définir `PUBLIC_SITE_URL` côté backend et `VITE_API_URL` en production.
 - Tableau de bord enrichi avec les demandes récentes et libellés de statuts lisibles; lien Administration retiré du pied de page public.
