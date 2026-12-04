@@ -65,7 +65,14 @@ Connectez-vous à `/admin/login` avec le compte superadmin défini dans `backend
 4. Configurez les frais **À domicile** et **Stopdesk** pour chacune des 58 wilayas dans **Réglages**. Les valeurs sont volontairement initialisées à 0 : elles ne doivent pas rester ainsi lors de l'ouverture de la boutique si la livraison est payante.
 5. Ajoutez les bannières de l'accueil et les comptes admin nécessaires.
 
-Aucun faux stock ni faux produit commercial n'est ajouté automatiquement. Les images et produits du prototype sont des exemples visuels ; les données réelles sont à saisir dans l'administration.
+Aucun faux stock ni faux produit commercial n'est ajouté automatiquement par `init-db`. Pour **voir immédiatement le vrai rendu complet de la boutique et de l'admin** sans tout saisir à la main, vous pouvez lancer une fois le script de démonstration facultatif (voir détails en fin de document) :
+
+```bash
+cd backend
+npm run seed:demo
+```
+
+Il copie 25 visuels WebP studio dans `backend/uploads/` et remplit MySQL : 8 marques avec logos, 27 modèles, 9 catégories avec icônes, 36 pièces réalistes (2 photos chacune, descriptions atelier, stocks en stock / faible / rupture), 18 commandes sur les 7 derniers jours, 5 demandes de pièces, une bannière d'accueil active et les frais de livraison des 58 wilayas encore à 0. **Il est non destructif et idempotent** : rien n'est vidé, le compte admin n'est jamais touché et il peut être relancé sans doublon.
 
 ## 5. Fonctionnement principal
 
@@ -137,7 +144,7 @@ Depuis `frontend/` :
 npm run build
 ```
 
-Le projet livré n'a pas été relié à une vraie instance MySQL dans cet environnement. Après configuration de votre serveur MySQL, exécutez `npm run init-db`, puis vérifiez `/api/health` avant de tester une commande complète.
+Après configuration de votre serveur MySQL, exécutez `npm run init-db`, puis éventuellement `npm run seed:demo` pour peupler la démo, et vérifiez `/api/health` avant de tester une commande complète.
 
 ## 10. Déploiement sur Octenium Particulier (cPanel)
 
@@ -273,3 +280,32 @@ L'administration utilise un menu latéral sombre organisé par sections, et la b
 - Retour en haut de page à chaque changement d'onglet ; re-cliquer sur l'onglet actif ne relance aucun chargement ; aucun squelette sur `/admin/login`.
 - **Menu fixe et scroll indépendant sur desktop (`≥ 761 px`)** : `.admin-shell` est verrouillé à `100dvh` ; la sidebar garde exactement la hauteur de l'écran avec le logo en haut et **Superadmin / Déconnexion / Voir le site toujours visibles en bas** (seule la liste des sections défile en interne si l'écran est bas). `.admin-main` défile indépendamment sous la topbar fixe et repart en haut (`mainRef.scrollTop = 0`) à chaque changement d'onglet, quelle que soit la longueur du Dashboard ou des listes.
 - En développement, si `npm run dev:web` tournait déjà avant une mise à jour du chargeur, l'arrêter (`Ctrl+C`) puis le relancer pour vider le cache mémoire de Vite.
+
+## Jeu de démonstration complet (`npm run seed:demo`)
+
+Depuis `backend/` (après `npm run init-db`) :
+
+```bash
+npm run seed:demo
+```
+
+Conçu pour visualiser le **vrai design** de chaque écran client et admin avec de **vraies lignes MySQL** et de **vrais fichiers sur disque** (aucune donnée fictive codée en dur dans React) :
+
+- **Visuels locaux versionnés** (`backend/src/config/demo-assets/`, 25 fichiers WebP, ~0,55 Mo) : 10 photos studio de pièces détachées + 10 vues macro détail + 4 variantes d’angle d’écrans (800×800) + 1 bannière panoramique (1600×320). Le script les copie **à plat** dans `backend/uploads/` (compatible avec `localMedia.js`).
+- **Catalogue** : 8 marques disposant toutes d'un logo SVG natif (Apple, Samsung, Xiaomi, Redmi, Poco, Oppo, Infinix, Tecno), 27 modèles (dont 6 Apple et 6 Samsung), 9 catégories avec icônes `preset:*` et **36 pièces** (prix DZD réalistes, descriptions techniques complètes, **2 photos par fiche** → flèches + vignettes + rotation 3D automatique).
+- **Nouveautés & meilleures ventes** : dates `created_at` étalées (16 récentes < 30 jours + 1 pièce plus ancienne épinglée `is_new = 1`, soit 17 nouveautés / 2 pages sur 36 pièces / 3 pages catalogue) ; meilleures ventes calculées **uniquement à partir des vraies quantités vendues hors commandes annulées** (`is_best_seller = 0` partout).
+- **Stocks variés** : pièces en stock, **6 en stock faible** (`≤ LOW_STOCK_THRESHOLD`) et **4 en rupture** (`0`) pour voir badges, boutons désactivés et filtres admin `healthy / low / out`.
+- **Commandes réalistes** : 18 commandes `DZDEMO0001` … `DZDEMO0018` réparties sur **chacun des 7 derniers jours** (dates calculées côté MySQL entre minuit et `NOW()` pour aujourd'hui : graphique DZD du dashboard rempli quelle que soit l'heure), statuts `nouvelle`, `confirmee`, `expediee`, `livree` et 1 `annulee` (`stock_restored = 1`, non déduite du stock). Frais de port lus depuis `delivery_rates`.
+- **Suivi client testable immédiatement** sur `/suivi` (également affichés dans la console à la fin du script) :
+  - `DZDEMO0007` + `0550789007` (expédiée)
+  - `DZDEMO0012` + `0770234512` (livrée)
+  - `DZDEMO0017` + `0661789017` (nouvelle)
+- **Demandes & bannière** : 5 demandes de pièces (`3 nouvelles`, `2 traitées`) et 1 bannière active menant à `/catalog?new=1`.
+- **Livraison 58 wilayas** : tarifs réalistes domicile/stopdesk appliqués **uniquement** aux wilayas manquantes ou encore à `0 / 0`.
+
+**Garanties de sécurité des données :**
+1. **Aucune suppression** : aucun `DROP` / `TRUNCATE` / `DELETE`, et la table `admins` n'est jamais lue ni modifiée.
+2. **Personnalisations préservées** : logos de marques, images de modèles, icônes de catégories non vides et tarifs de livraison déjà configurés ne sont jamais écrasés.
+3. **Idempotent** : relances illimitées sans doublons (clés stables : `slug` des pièces `dz-*`, `code_suivi`, `image_url` de la bannière, `phone + part_name` des demandes). Les galeries ne sont remplies que si la pièce n'a aucune photo.
+4. **Vérité du stock à chaque relance** : `stock = MAX(0, stock_initial − Σ quantités des commandes non annulées)` en comptant aussi les vraies commandes passées sur la boutique. Annuler une commande de démo dans l'admin reste définitif et remet bien le stock à jour.
+5. **Retrait pour la production** : les pièces démo sont identifiables par leur slug `dz-…` et les commandes par `DZDEMO…` ; utilisez `init-db` seul si vous ne souhaitez aucune donnée d'exemple.
