@@ -140,7 +140,7 @@ export default function DashboardPage() {
 
         <div className="dashboard-right-stack">
           <article className="dashboard-card">
-            <div className="dashboard-card-heading"><div className="dashboard-card-title"><Flame size={19} className="dashboard-fire" /><h2>Produits populaires</h2></div><Link to="/admin/pieces">Voir tout <ArrowUpRight size={14} /></Link></div>
+            <div className="dashboard-card-heading"><div className="dashboard-card-title"><Flame size={19} className="dashboard-fire" /><h2>Produits populaires</h2></div><Link to="/admin/pieces?bestSeller=1">Voir tout <ArrowUpRight size={14} /></Link></div>
             {(data.best_sellers || []).length ? <div className="dashboard-products-list">{data.best_sellers.map((product, index) => (
               <Link to={`/admin/pieces?search=${encodeURIComponent(product.name)}`} className="dashboard-product-row" key={`${product.id}-${product.name}`}>
                 <div className="dashboard-product-image">{product.image_url ? <img src={imageSrc(product.image_url)} alt="" loading="lazy" /> : <Boxes size={21} />}</div>

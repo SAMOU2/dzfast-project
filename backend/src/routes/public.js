@@ -2,6 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import pool from '../config/db.js';
 import { LOW_STOCK_THRESHOLD } from '../config/constants.js';
+import { UNITS_SOLD_SQL, IS_BEST_SELLER_SQL, BEST_SELLER_ORDER_SQL, RECENT_PARTS_ORDER_SQL } from '../utils/partSales.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../utils/httpError.js';
 import { notifyAdmin } from '../utils/notifyAdmin.js';
@@ -113,9 +114,11 @@ router.get('/parts', asyncHandler(async (req, res) => {
     if (req.query[key]) { where.push(`${field} = ?`); values.push(Number(req.query[key])); }
   }
   if (req.query.new === '1') where.push('p.is_new = 1');
-  if (req.query.bestSeller === '1') where.push('p.is_best_seller = 1');
+  const bestSellersOnly = req.query.bestSeller === '1';
+  if (bestSellersOnly) where.push(IS_BEST_SELLER_SQL);
   if (req.query.lowStock === '1') { where.push('p.stock <= ?'); values.push(LOW_STOCK_THRESHOLD); }
   const whereSql = where.join(' AND ');
+  const orderSql = bestSellersOnly ? BEST_SELLER_ORDER_SQL : RECENT_PARTS_ORDER_SQL;
   const [countRows] = await pool.query(
     `SELECT COUNT(*) AS total FROM parts p JOIN brands b ON b.id=p.brand_id JOIN phone_models m ON m.id=p.model_id JOIN categories c ON c.id=p.category_id WHERE ${whereSql}`,
     values
@@ -124,9 +127,10 @@ router.get('/parts', asyncHandler(async (req, res) => {
     `SELECT p.id,p.name,p.slug,p.description,p.price,p.stock,p.is_new,p.is_best_seller,
       b.id AS brand_id,b.name AS brand_name,m.id AS model_id,m.name AS model_name,
       c.id AS category_id,c.name AS category_name,
-      (SELECT pi.image_url FROM part_images pi WHERE pi.part_id=p.id ORDER BY pi.id LIMIT 1) AS image_url
+      (SELECT pi.image_url FROM part_images pi WHERE pi.part_id=p.id ORDER BY pi.id LIMIT 1) AS image_url,
+      ${UNITS_SOLD_SQL} AS units_sold
      FROM parts p JOIN brands b ON b.id=p.brand_id JOIN phone_models m ON m.id=p.model_id JOIN categories c ON c.id=p.category_id
-     WHERE ${whereSql} ORDER BY p.created_at DESC LIMIT ? OFFSET ?`, [...values, limit, offset]
+     WHERE ${whereSql} ORDER BY ${orderSql} LIMIT ? OFFSET ?`, [...values, limit, offset]
   );
   res.json({ items: rows, total: countRows[0].total, page, limit, pages: Math.ceil(countRows[0].total / limit) });
 }));

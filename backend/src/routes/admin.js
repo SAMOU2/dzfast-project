@@ -11,6 +11,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../utils/httpError.js';
 import { uploadDir } from '../config/paths.js';
 import { LOW_STOCK_THRESHOLD } from '../config/constants.js';
+import { UNITS_SOLD_SQL, IS_BEST_SELLER_SQL, BEST_SELLER_ORDER_SQL, RECENT_PARTS_ORDER_SQL } from '../utils/partSales.js';
 import { getAccessTokenSecret, ACCESS_TOKEN_TTL, REFRESH_TOKEN_TTL_SECONDS } from '../config/jwtKeys.js';
 import { issueRefreshToken, consumeRefreshToken, revokeRefreshToken, revokeAllForAdmin } from '../utils/refreshTokens.js';
 
@@ -245,10 +246,11 @@ router.get('/dashboard', asyncHandler(async (_req, res) => {
      LIMIT 5`
   );
 
+  // Uniquement les pièces encore présentes au catalogue : chaque ligne cliquable retrouve bien la pièce dans Admin → Pièces.
   const [bestSellers] = await pool.query(
     `SELECT
-       COALESCE(p.id, oi.part_id) AS id,
-       COALESCE(p.name, oi.part_name) AS name,
+       p.id AS id,
+       p.name AS name,
        SUM(oi.quantity) AS units_sold,
        SUM(oi.line_total) AS revenue,
        (
@@ -259,11 +261,11 @@ router.get('/dashboard', asyncHandler(async (_req, res) => {
          LIMIT 1
        ) AS image_url
      FROM order_items oi
-     LEFT JOIN parts p ON p.id = oi.part_id
+     JOIN parts p ON p.id = oi.part_id
      JOIN orders o ON o.id = oi.order_id
      WHERE o.status <> 'annulee'
-     GROUP BY p.id, p.name, oi.part_id, oi.part_name
-     ORDER BY units_sold DESC
+     GROUP BY p.id, p.name, p.is_best_seller, p.created_at
+     ORDER BY units_sold DESC, p.is_best_seller DESC, p.created_at DESC, p.id DESC
      LIMIT 5`
   );
 
@@ -296,15 +298,20 @@ router.get('/parts', asyncHandler(async (req, res) => {
   if (req.query.stock === 'low') { where.push('p.stock <= ?'); values.push(LOW_STOCK_THRESHOLD); }
   if (req.query.stock === 'available') where.push('p.stock > 0');
   if (req.query.stock === 'out') where.push('p.stock = 0');
+  const bestSellersOnly = req.query.bestSeller === '1';
+  if (bestSellersOnly) where.push(IS_BEST_SELLER_SQL);
+  if (req.query.new === '1') where.push('p.is_new = 1');
+  const orderSql = bestSellersOnly ? BEST_SELLER_ORDER_SQL : RECENT_PARTS_ORDER_SQL;
   const clause = where.join(' AND ');
   const [count] = await pool.query(`SELECT COUNT(*) AS total FROM parts p WHERE ${clause}`, values);
   const [[catalogCount]] = await pool.query('SELECT COUNT(*) AS total FROM parts');
   const [items] = await pool.query(
     `SELECT p.*,b.name AS brand_name,m.name AS model_name,c.name AS category_name,
       (SELECT pi.image_url FROM part_images pi WHERE pi.part_id=p.id ORDER BY pi.id LIMIT 1) AS image_url,
-      (SELECT COUNT(*) FROM part_360_images p360 WHERE p360.part_id=p.id) AS images_360_count
+      (SELECT COUNT(*) FROM part_360_images p360 WHERE p360.part_id=p.id) AS images_360_count,
+      ${UNITS_SOLD_SQL} AS units_sold
      FROM parts p JOIN brands b ON b.id=p.brand_id JOIN phone_models m ON m.id=p.model_id JOIN categories c ON c.id=p.category_id
-     WHERE ${clause} ORDER BY p.created_at DESC LIMIT ? OFFSET ?`, [...values, limit, offset]
+     WHERE ${clause} ORDER BY ${orderSql} LIMIT ? OFFSET ?`, [...values, limit, offset]
   );
   res.json({
     items,

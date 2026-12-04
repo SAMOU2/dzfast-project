@@ -16,8 +16,9 @@ export default function PartsPage() {
   const [categories, setCategories] = useState([]);
   const urlSearch = params.get('search') || '';
   const urlStock = params.get('stock') || '';
-  const urlFilterKey = `${urlSearch}\u0000${urlStock}`;
-  const [filters, setFilters] = useState({ search: urlSearch, brand_id: '', category_id: '', stock: urlStock });
+  const urlHighlight = params.get('bestSeller') === '1' ? 'bestSeller' : params.get('new') === '1' ? 'new' : '';
+  const urlFilterKey = [urlSearch, urlStock, urlHighlight].join('|');
+  const [filters, setFilters] = useState({ search: urlSearch, brand_id: '', category_id: '', stock: urlStock, highlight: urlHighlight });
   const [page, setPage] = useState(1);
   const [syncedUrlKey, setSyncedUrlKey] = useState(urlFilterKey);
 
@@ -26,7 +27,7 @@ export default function PartsPage() {
   if (syncedUrlKey !== urlFilterKey) {
     setSyncedUrlKey(urlFilterKey);
     setPage(1);
-    setFilters(old => ({ ...old, search: urlSearch, stock: urlStock }));
+    setFilters(old => ({ ...old, search: urlSearch, stock: urlStock, highlight: urlHighlight }));
   }
   const [form, setForm] = useState(initial);
   const [editing, setEditing] = useState(null);
@@ -38,7 +39,7 @@ export default function PartsPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = () => api.get('/admin/parts', { params: { ...filters, page, limit: 15 } })
+  const load = () => api.get('/admin/parts', { params: { search: filters.search, brand_id: filters.brand_id, category_id: filters.category_id, stock: filters.stock, bestSeller: filters.highlight === 'bestSeller' ? '1' : '', new: filters.highlight === 'new' ? '1' : '', page, limit: 15 } })
     .then(response => setData(response.data)).catch(error => setError(apiError(error)));
 
   const initialListLoaded = useRef(false);
@@ -135,7 +136,7 @@ export default function PartsPage() {
   };
 
   const resetFilters = () => {
-    setFilters({ search: '', brand_id: '', category_id: '', stock: '' });
+    setFilters({ search: '', brand_id: '', category_id: '', stock: '', highlight: '' });
     setPage(1);
     if (params.toString()) setParams({}, { replace: true });
   };
@@ -144,7 +145,7 @@ export default function PartsPage() {
   const activeCurrentImages = currentImages.filter(image => !removeIds.includes(image.id));
   const lowStockThreshold = Number(data.low_stock_threshold ?? 5);
   const catalogTotal = Number(data.catalog_total ?? data.total);
-  const hasActiveFilters = Boolean(filters.search || filters.brand_id || filters.category_id || filters.stock);
+  const hasActiveFilters = Boolean(filters.search || filters.brand_id || filters.category_id || filters.stock || filters.highlight);
   const stockFilterLabel = filters.stock === 'low'
     ? `Stock faible (≤ ${lowStockThreshold})`
     : filters.stock === 'available' ? 'Disponible' : filters.stock === 'out' ? 'Rupture' : '';
@@ -162,6 +163,7 @@ export default function PartsPage() {
         <select aria-label="Filtrer par marque" value={filters.brand_id} onChange={event => { setFilters(old => ({ ...old, brand_id: event.target.value })); setPage(1); }}><option value="">Toutes les marques</option>{brands.map(brand => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select>
         <select aria-label="Filtrer par catégorie" value={filters.category_id} onChange={event => { setFilters(old => ({ ...old, category_id: event.target.value })); setPage(1); }}><option value="">Toutes les catégories</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
         <select aria-label="Filtrer par stock" value={filters.stock} onChange={event => { setFilters(old => ({ ...old, stock: event.target.value })); setPage(1); }}><option value="">Tout le stock</option><option value="low">Stock faible (≤ {lowStockThreshold})</option><option value="available">Disponible</option><option value="out">Rupture</option></select>
+        <select aria-label="Filtrer par mise en avant" value={filters.highlight} onChange={event => { setFilters(old => ({ ...old, highlight: event.target.value })); setPage(1); }}><option value="">Toutes les mises en avant</option><option value="new">Nouveaux produits</option><option value="bestSeller">Meilleures ventes</option></select>
       </div>
       {hasActiveFilters && <div className="parts-active-filters">
         <div>
@@ -170,13 +172,14 @@ export default function PartsPage() {
           {filters.brand_id && <span className="parts-filter-chip">{brands.find(b => String(b.id) === String(filters.brand_id))?.name || 'Marque'}</span>}
           {filters.category_id && <span className="parts-filter-chip">{categories.find(c => String(c.id) === String(filters.category_id))?.name || 'Catégorie'}</span>}
           {stockFilterLabel && <span className="parts-filter-chip">{stockFilterLabel}</span>}
+          {filters.highlight && <span className="parts-filter-chip">{filters.highlight === 'bestSeller' ? 'Meilleures ventes (ventes réelles + sélection)' : 'Nouveaux produits'}</span>}
         </div>
         <button type="button" className="btn btn-outline btn-small" onClick={resetFilters}><X size={14}/> Réinitialiser les filtres</button>
       </div>}
       <div className="table-wrap"><table><thead><tr><th>Photo</th><th>Pièce</th><th>Modèle</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Aperçu</th><th>Actions</th></tr></thead>
         <tbody>{data.items.map(part => <tr key={part.id}>
           <td><div className="table-thumb">{part.image_url ? <img src={imageSrc(part.image_url)} alt=""/> : <span>DZ</span>}</div></td>
-          <td><b>{part.name}</b><small>{part.brand_name}</small>{(!!part.is_new || !!part.is_best_seller) && <div className="part-media-flags part-row-flags">{!!part.is_new && <span className="is-new-flag">Nouveau</span>}{!!part.is_best_seller && <span className="is-best-flag">Meilleure vente</span>}</div>}</td><td>{part.model_name}</td><td>{part.category_name}</td><td>{money(part.price)}</td>
+          <td><b>{part.name}</b><small>{part.brand_name}</small>{(!!part.is_new || !!part.is_best_seller || Number(part.units_sold) > 0) && <div className="part-media-flags part-row-flags">{!!part.is_new && <span className="is-new-flag">Nouveau</span>}{(!!part.is_best_seller || Number(part.units_sold) > 0) && <span className="is-best-flag" title={Number(part.units_sold) > 0 ? `${part.units_sold} unité(s) vendue(s) hors annulations` : 'Mis en avant manuellement'}>Meilleure vente{Number(part.units_sold) > 0 ? ` · ${part.units_sold} vendue(s)` : ''}</span>}</div>}</td><td>{part.model_name}</td><td>{part.category_name}</td><td>{money(part.price)}</td>
           <td><span className={part.stock <= lowStockThreshold ? 'stock-warning' : ''}>{part.stock}{part.stock <= lowStockThreshold ? ' · Faible' : ''}</span></td>
           <td>{part.image_url ? <span className="part-media-flags"><span><Box size={14}/> Vue interactive</span></span> : <small>Sans photo</small>}</td>
           <td><div className="table-actions"><button onClick={() => openEdit(part.id)} aria-label="Modifier"><Edit3 size={16}/></button><button onClick={() => remove(part.id)} aria-label="Supprimer"><Trash2 size={16}/></button></div></td>
