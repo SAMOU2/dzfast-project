@@ -222,7 +222,7 @@ Dans **Administration → Marques & catégories**, 23 marques disposent d'un log
 - Saisir un nom connu (ex. `huawei`, `One Plus`, `Google Pixel`) sélectionne automatiquement le logo correspondant.
 - Toute autre marque peut être ajoutée librement, avec import facultatif d'un logo JPG/PNG/WebP (≤ 2 Mo, redimensionné en WebP avec transparence conservée) ; sans logo, une initiale est affichée.
 - Les marques déjà en base sans `logo_url` affichent automatiquement leur logo prédéfini dès que leur nom correspond : aucune migration SQL n'est nécessaire.
-- Sur la boutique, « Acheter par marque » présente des cartes vitrine avec le logo de chaque marque, et la page `/marque/:id` affiche le logo dans son en-tête.
+- Sur la boutique, « Acheter par marque » présente des cartes blanches épurées affichant **uniquement le logo** de chaque marque (toute la carte est cliquable vers `/marque/:id`, avec le nom de la marque en texte sobre si aucun logo n'existe), et la page `/marque/:id` affiche le logo dans son en-tête.
 
 ## Menu sombre et chargement squelette cohérent
 
