@@ -170,8 +170,12 @@ function CatalogueSkeleton() {
         </section>
         <section className="cs-panel cs-detail-panel">
           <span className="cs-bar cs-panel-title" />
+          <div className="cs-inline-form cs-model-form"><span className="cs-bar cs-input" /><span className="cs-bar cs-logo-box" /></div>
+          <div className="cs-mini-presets cs-category-presets">
+            {Array.from({ length: 10 }, (_, i) => <span className="cs-bar cs-mini-preset" key={`cp-${i}`} />)}
+          </div>
           <div className="cs-inline-form"><span className="cs-bar cs-input" /><span className="cs-bar cs-btn" /></div>
-          {Array.from({ length: 6 }, (_, i) => (
+          {Array.from({ length: 4 }, (_, i) => (
             <div className="cs-manage-row" key={`cat-${i}`}>
               <span className="cs-thumb" /><span className="cs-bar cs-cell cs-cell-main" /><span className="cs-bar cs-cell" />
             </div>

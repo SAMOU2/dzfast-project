@@ -768,3 +768,69 @@ html[dir="rtl"] .footer-links{direction:rtl}
   .footer-about{max-width:none;margin:11px 0 15px;font-size:12px}
   .footer-bottom{flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;font-size:11px;padding:14px 0}
 }
+
+/* Icônes prédéfinies des catégories de pièces (accueil + admin) */
+.category-symbol svg,.category-icon-custom svg{display:block}
+.category-icon-img{object-fit:contain;display:block}
+.category-preview-box{background:#fbecef;border:1px solid #f0cfd5;color:var(--red)}
+.category-name-row{grid-template-columns:minmax(0,1fr) 62px}
+.category-preview-caption-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:18px}
+.category-auto-btn{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--red);font-size:11px;font-weight:800;padding:2px 0;white-space:nowrap}
+.category-auto-btn:hover{text-decoration:underline}
+.category-presets-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:7px;
+  max-height:224px;overflow:auto;padding:2px 3px 4px 1px;scrollbar-width:thin;
+}
+.category-preset-chip{
+  position:relative;display:flex;align-items:center;gap:8px;min-height:42px;padding:7px 9px;
+  border:1px solid #e4e6ee;border-radius:9px;background:#fff;color:#3b4058;
+  font-size:11px;font-weight:700;text-align:left;line-height:1.25;transition:.15s ease;
+}
+.category-preset-chip:hover{border-color:#d8a3ab;background:#fff8f9}
+.category-preset-chip.active{border-color:var(--red);background:#fff3f5;color:var(--navy);box-shadow:0 0 0 1px rgba(197,43,61,.12)}
+.category-preset-chip.active.is-auto{border-style:dashed}
+.category-preset-icon{
+  width:28px;height:28px;flex:0 0 28px;border-radius:7px;display:grid;place-items:center;
+  background:#fbecef;color:var(--red);
+}
+.category-preset-chip.active .category-preset-icon{background:var(--red);color:#fff}
+.category-preset-chip .brand-preset-check{position:absolute;top:4px;right:4px;color:var(--red)}
+.category-manage-icon{background:#fbecef;color:var(--red)}
+.cs-category-presets{max-height:150px}
+
+/* Bandeau publicitaire « Nos marques / Acheter par marque » : défilement lent droite -> gauche */
+.brand-marquee-section{overflow:hidden}
+.brand-marquee{
+  position:relative;overflow:hidden;direction:ltr;padding:4px 0 8px;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 5%,#000 95%,transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 5%,#000 95%,transparent 100%);
+}
+.brand-marquee-track{
+  display:flex;width:max-content;will-change:transform;
+  animation:dzfast-brand-marquee var(--brand-marquee-duration,48s) linear infinite;
+}
+.brand-marquee-group{display:flex;flex:0 0 auto;gap:16px;padding-right:16px}
+.brand-marquee-tile{flex:0 0 210px;width:210px;min-height:100px;padding:18px 20px;user-select:none}
+.brand-marquee-tile .brand-showcase-img{max-width:150px;height:60px;pointer-events:none}
+.brand-marquee:hover .brand-marquee-track,
+.brand-marquee:focus-within .brand-marquee-track{animation-play-state:paused}
+@keyframes dzfast-brand-marquee{
+  from{transform:translate3d(0,0,0)}
+  to{transform:translate3d(-50%,0,0)}
+}
+@media(max-width:760px){
+  .brand-marquee-group{gap:10px;padding-right:10px}
+  .brand-marquee-tile{flex-basis:158px;width:158px;min-height:78px;padding:14px}
+  .brand-marquee-tile .brand-showcase-img{max-width:118px;height:44px}
+  .category-presets-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:210px}
+}
+@media(prefers-reduced-motion:reduce){
+  .brand-marquee{overflow:visible;-webkit-mask-image:none;mask-image:none}
+  .brand-marquee-track{animation:none;width:auto;will-change:auto}
+  .brand-marquee-group{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-right:0}
+  .brand-marquee-group.is-clone,.brand-marquee-tile.is-repeat{display:none}
+  .brand-marquee-tile{width:auto;min-width:0}
+}
+@media(prefers-reduced-motion:reduce) and (max-width:760px){
+  .brand-marquee-group{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

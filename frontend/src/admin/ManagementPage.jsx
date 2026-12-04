@@ -2,11 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, Edit3, ImagePlus, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { api, apiError } from '../api';
 import BrandLogo from '../components/BrandLogo';
+import CategoryIcon from '../components/CategoryIcon';
 import { optimizeImage } from '../utils/optimizeImage';
 import {
   BRAND_PRESETS, PRESET_PREFIX, getPresetBySlug, isCustomUploadedLogo,
   matchBrandPreset, presetLogoSrc, resolveBrandLogo
 } from '../utils/brandLogos';
+import {
+  CATEGORY_ICON_PRESETS, CATEGORY_PRESET_PREFIX,
+  matchCategoryIconPreset, resolveCategoryIcon
+} from '../utils/categoryIcons';
 
 const MAX_LOGO_SIZE = 2 * 1024 * 1024;
 
@@ -18,6 +23,8 @@ export default function ManagementPage() {
   const [brandLogoFile, setBrandLogoFile] = useState(null);
   const [logoTouched, setLogoTouched] = useState(false);
   const [categoryName, setCategoryName] = useState('');
+  const [categoryIconChoice, setCategoryIconChoice] = useState(''); // '' = automatique, 'preset:<slug>' ou image existante
+  const [categoryIconTouched, setCategoryIconTouched] = useState(false);
   const [editBrand, setEditBrand] = useState(null);
   const [editCategory, setEditCategory] = useState(null);
   const [error, setError] = useState('');
@@ -40,6 +47,58 @@ export default function ManagementPage() {
       setBrandLogoChoice('');
     }
   }, [detectedPreset, logoTouched, brandLogoFile, brandLogoChoice]);
+
+  const detectedCategoryPreset = useMemo(() => matchCategoryIconPreset(categoryName), [categoryName]);
+
+  // Tant que l'admin n'a pas choisi manuellement une icône, elle suit automatiquement le nom saisi.
+  useEffect(() => {
+    if (categoryIconTouched) return;
+    setCategoryIconChoice(detectedCategoryPreset ? `${CATEGORY_PRESET_PREFIX}${detectedCategoryPreset.slug}` : '');
+  }, [detectedCategoryPreset, categoryIconTouched]);
+
+  const resetCategoryForm = () => {
+    setEditCategory(null);
+    setCategoryName('');
+    setCategoryIconChoice('');
+    setCategoryIconTouched(false);
+  };
+
+  const startEditCategory = category => {
+    setEditCategory(category.id);
+    setCategoryName(category.name || '');
+    const current = String(category.icon_url || '').trim();
+    if (current) {
+      setCategoryIconChoice(current);
+      setCategoryIconTouched(true);
+    } else {
+      const auto = matchCategoryIconPreset(category.name || category.slug);
+      setCategoryIconChoice(auto ? `${CATEGORY_PRESET_PREFIX}${auto.slug}` : '');
+      setCategoryIconTouched(false);
+    }
+  };
+
+  const pickCategoryPreset = preset => {
+    setCategoryIconTouched(true);
+    setCategoryIconChoice(`${CATEGORY_PRESET_PREFIX}${preset.slug}`);
+    const currentName = categoryName.trim().toLowerCase();
+    const isAnotherPresetName = CATEGORY_ICON_PRESETS.some(p => p.name.toLowerCase() === currentName);
+    if (!currentName || isAnotherPresetName) {
+      setCategoryName(preset.slug === 'other' ? '' : preset.name);
+    }
+  };
+
+  const resolvedCategoryPreview = resolveCategoryIcon({
+    name: categoryName,
+    icon_url: categoryIconTouched ? categoryIconChoice : ''
+  });
+  const categoryPreviewPreset = resolvedCategoryPreview.kind === 'preset' ? resolvedCategoryPreview.preset : null;
+  const categoryPreviewLabel = resolvedCategoryPreview.kind === 'image'
+    ? 'Image d’icône personnalisée actuelle'
+    : categoryPreviewPreset.slug === 'other'
+      ? categoryIconTouched && categoryIconChoice === `${CATEGORY_PRESET_PREFIX}other`
+        ? 'Icône prédéfinie choisie : Autre pièce'
+        : 'Aucune correspondance : icône générique « Autre pièce » (automatique)'
+      : `Icône prédéfinie : ${categoryPreviewPreset.name}${categoryIconTouched ? ' (choisie manuellement)' : ' (détectée automatiquement)'}`;
 
   const [uploadPreview, setUploadPreview] = useState('');
   useEffect(() => {
@@ -136,11 +195,13 @@ export default function ManagementPage() {
     setBusy(true);
     setError('');
     try {
-      const payload = { name: categoryName };
+      const name = categoryName.trim();
+      if (!name) throw new Error('Nom de catégorie obligatoire.');
+      // En mode automatique on enregistre '' (null) : si la catégorie est renommée plus tard, l'icône se réadapte.
+      const payload = { name, icon_url: categoryIconTouched ? categoryIconChoice : '' };
       if (editCategory) await api.put(`/admin/categories/${editCategory}`, payload);
       else await api.post('/admin/categories', payload);
-      setCategoryName('');
-      setEditCategory(null);
+      resetCategoryForm();
       await load();
     } catch (err) {
       setError(apiError(err));
@@ -154,6 +215,7 @@ export default function ManagementPage() {
     try {
       await api.delete(`/admin/${kind === 'brand' ? 'brands' : 'categories'}/${id}`);
       if (kind === 'brand' && editBrand === id) resetBrandForm();
+      if (kind === 'category' && editCategory === id) resetCategoryForm();
       await load();
     } catch (err) {
       setError(apiError(err));
@@ -272,19 +334,82 @@ export default function ManagementPage() {
 
         <section className="admin-panel">
           <div className="panel-heading"><h2>Catégories de pièces</h2><span className="count-chip">{categories.length}</span></div>
-          <form className="inline-create" onSubmit={e => save('category', e)}>
-            <input required placeholder="Nom de la catégorie" value={categoryName} onChange={e => setCategoryName(e.target.value)} />
-            <button className="btn btn-primary btn-small" disabled={busy}><Plus size={16} />{editCategory ? 'Modifier' : 'Ajouter'}</button>
-            {editCategory && <button type="button" className="btn btn-outline btn-small" onClick={() => { setEditCategory(null); setCategoryName(''); }}>Annuler</button>}
+
+          <form className="brand-editor category-editor" onSubmit={e => save('category', e)}>
+            <div className="brand-name-row category-name-row">
+              <label className="brand-name-field">
+                Nom de la catégorie
+                <input
+                  required
+                  list="dzfast-category-presets"
+                  placeholder="Ex. Afficheur, Batterie, Connecteur de charge..."
+                  value={categoryName}
+                  onChange={e => setCategoryName(e.target.value)}
+                />
+                <datalist id="dzfast-category-presets">
+                  {CATEGORY_ICON_PRESETS.filter(p => p.slug !== 'other').map(preset => <option key={preset.slug} value={preset.name} />)}
+                </datalist>
+              </label>
+              <div className="brand-preview-box category-preview-box" title={categoryPreviewLabel}>
+                <CategoryIcon
+                  category={{ name: categoryName, icon_url: categoryIconTouched ? categoryIconChoice : '' }}
+                  size={26}
+                />
+              </div>
+            </div>
+            <div className="category-preview-caption-row">
+              <p className="muted small brand-preview-caption">{categoryPreviewLabel}</p>
+              {categoryIconTouched && (
+                <button type="button" className="category-auto-btn" onClick={() => setCategoryIconTouched(false)}>
+                  <RotateCcw size={12} /> Automatique
+                </button>
+              )}
+            </div>
+
+            <div className="brand-presets-block">
+              <div className="brand-presets-title"><b>Icônes prédéfinies</b><small>Détectées automatiquement d’après le nom, ou cliquez pour choisir une icône précise.</small></div>
+              <div className="category-presets-grid">
+                {CATEGORY_ICON_PRESETS.map(preset => {
+                  const active = categoryIconTouched
+                    ? categoryIconChoice === `${CATEGORY_PRESET_PREFIX}${preset.slug}`
+                    : categoryPreviewPreset?.slug === preset.slug;
+                  return (
+                    <button
+                      type="button"
+                      key={preset.slug}
+                      className={`category-preset-chip${active ? ' active' : ''}${!categoryIconTouched && active ? ' is-auto' : ''}`}
+                      onClick={() => pickCategoryPreset(preset)}
+                      aria-pressed={active}
+                      title={`Utiliser l’icône ${preset.name}`}
+                    >
+                      <span className="category-preset-icon"><CategoryIcon presetSlug={preset.slug} size={19} /></span>
+                      <span>{preset.name}</span>
+                      {active && <Check size={12} className="brand-preset-check" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="form-actions brand-form-actions">
+              {editCategory && <button type="button" className="btn btn-outline btn-small" onClick={resetCategoryForm}>Annuler</button>}
+              <button className="btn btn-primary btn-small" disabled={busy}>
+                <Plus size={16} /> {busy ? 'Enregistrement...' : editCategory ? 'Enregistrer la catégorie' : 'Ajouter la catégorie'}
+              </button>
+            </div>
           </form>
+
           <div className="manage-list">
             {categories.map(c => (
               <div key={c.id}>
-                <span className="manage-icon">▦</span><b>{c.name}</b><small>{c.parts_count} pièce(s)</small>
-                <button onClick={() => { setEditCategory(c.id); setCategoryName(c.name); }}><Edit3 size={15} /></button>
-                <button onClick={() => remove('category', c.id)}><Trash2 size={15} /></button>
+                <span className="manage-icon category-manage-icon"><CategoryIcon category={c} size={18} /></span>
+                <b>{c.name}</b>
+                <small>{c.parts_count} pièce(s)</small>
+                <button onClick={() => startEditCategory(c)} aria-label={`Modifier ${c.name}`}><Edit3 size={15} /></button>
+                <button onClick={() => remove('category', c.id)} aria-label={`Supprimer ${c.name}`}><Trash2 size={15} /></button>
               </div>
             ))}
+            {!categories.length && <p className="muted small">Aucune catégorie enregistrée.</p>}
           </div>
           <p className="muted small">Une catégorie utilisée par des pièces ne peut pas être supprimée.</p>
         </section>
