@@ -40,6 +40,10 @@ const refreshLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standard
 const orderLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false, message: { message: 'Trop de commandes envoyées depuis cette adresse. Réessayez plus tard.' } });
 const trackLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: 'draft-7', legacyHeaders: false, message: { message: 'Trop de recherches de suivi. Réessayez plus tard.' } });
 
+// Les réponses JSON du catalogue/admin ne doivent jamais être servies depuis un cache navigateur obsolète
+// (ex. : une pièce tout juste ajoutée doit apparaître immédiatement dans « Nouveaux produits »).
+app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
 app.get('/api/health', async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ status: 'ok', database: 'connected' }); }
   catch { res.status(503).json({ status: 'error', database: 'unavailable' }); }
